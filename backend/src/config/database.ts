@@ -1,5 +1,6 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
+import * as schema from '../db/schema';
 import { env } from './env';
 
 const connectionString =
@@ -9,7 +10,7 @@ export const databasePool = new Pool({
   connectionString
 });
 
-export const database = drizzle(databasePool);
+export const database = drizzle(databasePool, { schema });
 
 export async function checkDatabaseHealth(): Promise<boolean> {
   try {
