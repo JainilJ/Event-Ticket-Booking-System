@@ -13,7 +13,9 @@ const environmentSchema = z.object({
   TEST_DATABASE_URL: z
     .string()
     .min(1)
-    .default('postgresql://postgres:postgres@localhost:5433/event_booking_test')
+    .default('postgresql://postgres:postgres@localhost:5433/event_booking_test'),
+  JWT_SECRET: z.string().min(16).default('development-jwt-secret-change-in-production'),
+  JWT_EXPIRES_IN: z.string().min(1).default('24h')
 });
 
 const parsedEnvironment = environmentSchema.safeParse(process.env);
