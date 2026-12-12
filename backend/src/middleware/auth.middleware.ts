@@ -1,7 +1,7 @@
 import { NextFunction, Request, RequestHandler, Response } from 'express';
 import { UserRole } from '../db/schema';
-import { AppError } from './errorHandler';
 import { TokenService } from '../services/token.service';
+import { AppError } from './errorHandler';
 
 export interface AuthenticatedUser {
   id: string;
@@ -9,21 +9,20 @@ export interface AuthenticatedUser {
   role: UserRole;
 }
 
-export type AuthenticatedRequest = Request & {
-  authenticatedUser?: AuthenticatedUser;
-};
+export function extractBearerToken(authorizationHeader?: string): string | null {
+  if (!authorizationHeader || !authorizationHeader.startsWith('Bearer ')) {
+    return null;
+  }
+
+  const token = authorizationHeader.slice('Bearer '.length).trim();
+  return token.length > 0 ? token : null;
+}
 
 export function createAuthenticateMiddleware(
   tokenService: TokenService = new TokenService()
 ): RequestHandler {
   return (request: Request, _response: Response, next: NextFunction): void => {
-    const authorizationHeader = request.headers.authorization;
-    if (!authorizationHeader || !authorizationHeader.startsWith('Bearer ')) {
-      next(new AppError('Authentication required', 401));
-      return;
-    }
-
-    const token = authorizationHeader.slice('Bearer '.length).trim();
+    const token = extractBearerToken(request.headers.authorization);
     if (!token) {
       next(new AppError('Authentication required', 401));
       return;
@@ -31,7 +30,7 @@ export function createAuthenticateMiddleware(
 
     try {
       const payload = tokenService.verifyAccessToken(token);
-      (request as AuthenticatedRequest).authenticatedUser = {
+      request.authenticatedUser = {
         id: payload.sub,
         email: payload.email,
         role: payload.role
@@ -48,7 +47,7 @@ export function requireAdmin(
   _response: Response,
   next: NextFunction
 ): void {
-  const authenticatedUser = (request as AuthenticatedRequest).authenticatedUser;
+  const authenticatedUser = request.authenticatedUser;
   if (!authenticatedUser) {
     next(new AppError('Authentication required', 401));
     return;

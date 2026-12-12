@@ -1,6 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
-import { AuthenticatedRequest } from '../middleware/auth.middleware';
 import { AppError } from '../middleware/errorHandler';
 import { AuthService } from '../services/auth.service';
 
@@ -42,7 +41,7 @@ export function createAuthController(authService: AuthService) {
       next: NextFunction
     ): Promise<void> => {
       try {
-        const authenticatedUser = (request as AuthenticatedRequest).authenticatedUser;
+        const authenticatedUser = request.authenticatedUser;
         if (!authenticatedUser) {
           throw new AppError('Authentication required', 401);
         }
