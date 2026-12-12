@@ -15,7 +15,10 @@ const environmentSchema = z.object({
     .min(1)
     .default('postgresql://postgres:postgres@localhost:5433/event_booking_test'),
   JWT_SECRET: z.string().min(16).default('development-jwt-secret-change-in-production'),
-  JWT_EXPIRES_IN: z.string().min(1).default('24h')
+  JWT_EXPIRES_IN: z.string().min(1).default('24h'),
+  ADMIN_NAME: z.string().trim().min(2).default('TicketFlow Admin'),
+  ADMIN_EMAIL: z.string().trim().toLowerCase().email().default('admin@ticketflow.com'),
+  ADMIN_PASSWORD: z.string().min(8).default('Admin@12345')
 });
 
 const parsedEnvironment = environmentSchema.safeParse(process.env);
