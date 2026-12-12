@@ -3,10 +3,15 @@ import express, { Express } from 'express';
 import { checkDatabaseHealth as defaultDatabaseHealthCheck } from './config/database';
 import { DatabaseHealthCheck } from './controllers/health.controller';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { createAuthRouter } from './routes/auth.routes';
 import { createHealthRouter } from './routes/health.routes';
+import { AuthService } from './services/auth.service';
+import { TokenService } from './services/token.service';
 
 export interface AppDependencies {
   checkDatabaseHealth?: DatabaseHealthCheck;
+  authService?: AuthService;
+  tokenService?: TokenService;
 }
 
 export function createApp(dependencies: AppDependencies = {}): Express {
@@ -17,6 +22,7 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   app.use(express.json());
 
   app.use('/api/health', createHealthRouter(checkDatabaseHealth));
+  app.use('/api/auth', createAuthRouter(dependencies.authService, dependencies.tokenService));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
