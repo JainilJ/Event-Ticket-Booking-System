@@ -9,7 +9,7 @@ const environmentSchema = z.object({
   DATABASE_URL: z
     .string()
     .min(1)
-    .default('postgresql://postgres:postgres@localhost:5432/event_booking_dev'),
+    .default('postgresql://postgres:postgres@localhost:5434/event_booking_dev'),
   TEST_DATABASE_URL: z
     .string()
     .min(1)
