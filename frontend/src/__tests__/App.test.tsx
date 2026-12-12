@@ -1,13 +1,15 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from '../App';
 
 describe('App', () => {
-  it('renders the application heading', () => {
+  it('renders the TicketFlow application landing shell', () => {
     render(<App />);
 
+    const navigation = screen.getByRole('navigation', { name: /primary navigation/i });
+    expect(within(navigation).getByText('TICKETFLOW')).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: /event ticket booking/i })
+      screen.getByRole('heading', { name: /where moments turn into memories/i })
     ).toBeInTheDocument();
   });
 });

@@ -18,11 +18,11 @@
   }
 
   .glass-panel {
-    @apply border border-white/85 bg-white/62 backdrop-blur-2xl shadow-[0_20px_56px_rgba(24,24,27,0.07)];
+    @apply border border-white/85 bg-white/65 backdrop-blur-2xl shadow-[0_20px_56px_rgba(24,24,27,0.07)];
   }
 
   .glass-card {
-    @apply border border-white/80 bg-white/58 backdrop-blur-xl shadow-[0_12px_32px_rgba(24,24,27,0.05)];
+    @apply border border-white/80 bg-white/60 backdrop-blur-xl shadow-[0_12px_32px_rgba(24,24,27,0.05)];
   }
 
   .glass-pill {

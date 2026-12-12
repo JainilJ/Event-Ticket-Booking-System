@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -28,16 +28,20 @@ describe('LandingPage', () => {
   it('renders floating glassmorphic navbar with TicketFlow brand and guest auth actions', () => {
     renderLandingPage();
 
-    expect(screen.getByText('TICKETFLOW')).toBeInTheDocument();
-    expect(screen.getByText('LIVE EVENT TICKETING')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Explore Events' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'How It Works' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Venues' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Host an Event' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'About Us' })).toBeInTheDocument();
-    expect(screen.getByPlaceholderText(/search artists, cities/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Log In' })).toHaveAttribute('href', '/login');
-    expect(screen.getByRole('link', { name: 'Create Account' })).toHaveAttribute(
+    const navigation = screen.getByRole('navigation', { name: /primary navigation/i });
+    expect(within(navigation).getByText('TICKETFLOW')).toBeInTheDocument();
+    expect(within(navigation).getByText('LIVE EVENT TICKETING')).toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: 'Explore Events' })).toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: 'How It Works' })).toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: 'Venues' })).toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: 'Host an Event' })).toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: 'About Us' })).toBeInTheDocument();
+    expect(within(navigation).getByPlaceholderText(/search artists, cities/i)).toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: 'Log In' })).toHaveAttribute(
+      'href',
+      '/login'
+    );
+    expect(within(navigation).getByRole('link', { name: 'Create Account' })).toHaveAttribute(
       'href',
       '/register'
     );
