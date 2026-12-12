@@ -1,4 +1,5 @@
-import { createContext, ReactNode, useCallback, useContext, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+import { AuthApiError, fetchCurrentUser, loginUser, registerUser } from '../api/auth.api';
 
 export type UserRole = 'user' | 'admin';
 
@@ -31,7 +32,30 @@ export interface AuthContextValue {
   logout: () => void;
 }
 
+const AUTH_TOKEN_STORAGE_KEY = 'ticketflow_auth_token';
+
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+function readStoredToken(): string | null {
+  return (
+    localStorage.getItem(AUTH_TOKEN_STORAGE_KEY) ??
+    sessionStorage.getItem(AUTH_TOKEN_STORAGE_KEY)
+  );
+}
+
+function clearStoredToken(): void {
+  localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+  sessionStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+}
+
+function persistStoredToken(token: string, rememberMe: boolean): void {
+  clearStoredToken();
+  if (rememberMe) {
+    localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+  } else {
+    sessionStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+  }
+}
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -40,17 +64,75 @@ interface AuthProviderProps {
 
 export function AuthProvider({ children, initialUser = null }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(initialUser);
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() =>
+    initialUser ? null : readStoredToken()
+  );
+  const [isLoading, setIsLoading] = useState<boolean>(() => !initialUser && Boolean(readStoredToken()));
 
-  const login = useCallback(async (_credentials: LoginCredentials): Promise<AuthUser> => {
-    throw new Error('Authentication API client not initialized');
+  useEffect(() => {
+    if (initialUser) {
+      return;
+    }
+
+    const storedToken = readStoredToken();
+    if (!storedToken) {
+      setIsLoading(false);
+      return;
+    }
+
+    let isMounted = true;
+    fetchCurrentUser(storedToken)
+      .then((hydratedUser) => {
+        if (!isMounted) {
+          return;
+        }
+        setUser(hydratedUser);
+        setToken(storedToken);
+      })
+      .catch((error) => {
+        if (!isMounted) {
+          return;
+        }
+        if (error instanceof AuthApiError && error.statusCode === 401) {
+          clearStoredToken();
+        }
+        setUser(null);
+        setToken(null);
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [initialUser]);
+
+  const login = useCallback(async (credentials: LoginCredentials): Promise<AuthUser> => {
+    const result = await loginUser({
+      email: credentials.email,
+      password: credentials.password
+    });
+
+    persistStoredToken(result.token, credentials.rememberMe ?? true);
+    setToken(result.token);
+    setUser(result.user);
+    return result.user;
   }, []);
 
-  const register = useCallback(async (_payload: RegisterPayload): Promise<AuthUser> => {
-    throw new Error('Authentication API client not initialized');
+  const register = useCallback(async (payload: RegisterPayload): Promise<AuthUser> => {
+    const result = await registerUser(payload);
+
+    persistStoredToken(result.token, true);
+    setToken(result.token);
+    setUser(result.user);
+    return result.user;
   }, []);
 
   const logout = useCallback(() => {
+    clearStoredToken();
     setUser(null);
     setToken(null);
   }, []);
@@ -60,7 +142,7 @@ export function AuthProvider({ children, initialUser = null }: AuthProviderProps
       value={{
         user,
         token,
-        isLoading: false,
+        isLoading,
         login,
         register,
         logout
