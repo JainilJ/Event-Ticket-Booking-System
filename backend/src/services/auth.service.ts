@@ -34,6 +34,14 @@ export function toPublicUser(user: UserRecord): PublicUser {
   };
 }
 
+function isPostgresUniqueViolation(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
+  const pgError = error as { code?: string; cause?: { code?: string } };
+  return pgError.code === '23505' || pgError.cause?.code === '23505';
+}
+
 export class AuthService {
   constructor(
     private readonly db = database,
@@ -41,10 +49,13 @@ export class AuthService {
   ) {}
 
   async register(input: RegisterInput): Promise<AuthResponse> {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const normalizedName = input.name.trim();
+
     const [existingUser] = await this.db
       .select({ id: users.id })
       .from(users)
-      .where(eq(users.email, input.email));
+      .where(eq(users.email, normalizedEmail));
 
     if (existingUser) {
       throw new AppError('Email is already registered', 409);
@@ -52,26 +63,34 @@ export class AuthService {
 
     const passwordHash = await bcrypt.hash(input.password, 10);
 
-    // Public registration must always assign standard user role regardless of payload.
-    const [createdUser] = await this.db
-      .insert(users)
-      .values({
-        name: input.name,
-        email: input.email,
-        passwordHash,
-        role: 'user'
-      })
-      .returning();
+    try {
+      // Public registration must always assign standard user role regardless of payload.
+      const [createdUser] = await this.db
+        .insert(users)
+        .values({
+          name: normalizedName,
+          email: normalizedEmail,
+          passwordHash,
+          role: 'user'
+        })
+        .returning();
 
-    const token = this.tokenService.signAccessToken({
-      sub: createdUser.id,
-      email: createdUser.email,
-      role: createdUser.role
-    });
+      const token = this.tokenService.signAccessToken({
+        sub: createdUser.id,
+        email: createdUser.email,
+        role: createdUser.role
+      });
 
-    return {
-      token,
-      user: toPublicUser(createdUser)
-    };
+      return {
+        token,
+        user: toPublicUser(createdUser)
+      };
+    } catch (error) {
+      // Handle concurrent duplicate registration racing past the pre-insert check.
+      if (isPostgresUniqueViolation(error)) {
+        throw new AppError('Email is already registered', 409);
+      }
+      throw error;
+    }
   }
 }

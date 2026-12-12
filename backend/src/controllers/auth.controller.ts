@@ -3,9 +3,12 @@ import { z } from 'zod';
 import { AuthService } from '../services/auth.service';
 
 const registerBodySchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters').max(120),
-  email: z.string().email('Please provide a valid email address').max(255),
-  password: z.string().min(8, 'Password must be at least 8 characters')
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(120),
+  email: z.string().trim().toLowerCase().email('Please provide a valid email address').max(255),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(72, 'Password must be at most 72 characters')
 });
 
 export function createAuthController(authService: AuthService) {
