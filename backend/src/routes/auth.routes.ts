@@ -1,5 +1,10 @@
 import { Router } from 'express';
-import { createAuthController } from '../controllers/auth.controller';
+import {
+  createAuthController,
+  loginBodySchema,
+  registerBodySchema
+} from '../controllers/auth.controller';
+import { validateBody } from '../middleware/validateRequest';
 import { AuthService } from '../services/auth.service';
 import { TokenService } from '../services/token.service';
 
@@ -12,8 +17,8 @@ export function createAuthRouter(
   const resolvedAuthService = authService ?? new AuthService(undefined, resolvedTokenService);
   const controller = createAuthController(resolvedAuthService);
 
-  router.post('/register', controller.register);
-  router.post('/login', controller.login);
+  router.post('/register', validateBody(registerBodySchema), controller.register);
+  router.post('/login', validateBody(loginBodySchema), controller.login);
 
   return router;
 }

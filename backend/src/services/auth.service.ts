@@ -53,6 +53,19 @@ export class AuthService {
     private readonly tokenService: TokenService = new TokenService()
   ) {}
 
+  private issueAuthResponse(user: UserRecord): AuthResponse {
+    const token = this.tokenService.signAccessToken({
+      sub: user.id,
+      email: user.email,
+      role: user.role
+    });
+
+    return {
+      token,
+      user: toPublicUser(user)
+    };
+  }
+
   async register(input: RegisterInput): Promise<AuthResponse> {
     const normalizedEmail = input.email.trim().toLowerCase();
     const normalizedName = input.name.trim();
@@ -80,16 +93,7 @@ export class AuthService {
         })
         .returning();
 
-      const token = this.tokenService.signAccessToken({
-        sub: createdUser.id,
-        email: createdUser.email,
-        role: createdUser.role
-      });
-
-      return {
-        token,
-        user: toPublicUser(createdUser)
-      };
+      return this.issueAuthResponse(createdUser);
     } catch (error) {
       // Handle concurrent duplicate registration racing past the pre-insert check.
       if (isPostgresUniqueViolation(error)) {
@@ -116,15 +120,6 @@ export class AuthService {
       throw new AppError('Invalid email or password', 401);
     }
 
-    const token = this.tokenService.signAccessToken({
-      sub: existingUser.id,
-      email: existingUser.email,
-      role: existingUser.role
-    });
-
-    return {
-      token,
-      user: toPublicUser(existingUser)
-    };
+    return this.issueAuthResponse(existingUser);
   }
 }
