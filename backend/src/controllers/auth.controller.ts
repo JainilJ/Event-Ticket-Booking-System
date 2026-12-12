@@ -1,5 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
+import { AuthenticatedRequest } from '../middleware/auth.middleware';
+import { AppError } from '../middleware/errorHandler';
 import { AuthService } from '../services/auth.service';
 
 export const registerBodySchema = z.object({
@@ -30,6 +32,23 @@ export function createAuthController(authService: AuthService) {
       try {
         const result = await authService.login(request.body);
         response.status(200).json(result);
+      } catch (error) {
+        next(error);
+      }
+    },
+    getCurrentUser: async (
+      request: Request,
+      response: Response,
+      next: NextFunction
+    ): Promise<void> => {
+      try {
+        const authenticatedUser = (request as AuthenticatedRequest).authenticatedUser;
+        if (!authenticatedUser) {
+          throw new AppError('Authentication required', 401);
+        }
+
+        const user = await authService.getUserById(authenticatedUser.id);
+        response.status(200).json({ user });
       } catch (error) {
         next(error);
       }

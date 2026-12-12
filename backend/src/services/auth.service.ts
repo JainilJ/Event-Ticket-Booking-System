@@ -122,4 +122,17 @@ export class AuthService {
 
     return this.issueAuthResponse(existingUser);
   }
+
+  async getUserById(userId: string): Promise<PublicUser> {
+    const [existingUser] = await this.db
+      .select()
+      .from(users)
+      .where(eq(users.id, userId));
+
+    if (!existingUser) {
+      throw new AppError('Authentication required', 401);
+    }
+
+    return toPublicUser(existingUser);
+  }
 }
