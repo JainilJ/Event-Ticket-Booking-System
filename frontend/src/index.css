@@ -1,3 +1,35 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-[#FEF9EF] font-sans text-zinc-900 antialiased selection:bg-[#FE6D73]/20;
+  }
+}
+
+@layer components {
+  .glass-navbar {
+    @apply border border-white/85 bg-white/65 backdrop-blur-2xl shadow-[0_10px_36px_rgba(24,24,27,0.06)];
+  }
+
+  .glass-panel {
+    @apply border border-white/85 bg-white/62 backdrop-blur-2xl shadow-[0_20px_56px_rgba(24,24,27,0.07)];
+  }
+
+  .glass-card {
+    @apply border border-white/80 bg-white/58 backdrop-blur-xl shadow-[0_12px_32px_rgba(24,24,27,0.05)];
+  }
+
+  .glass-pill {
+    @apply border border-white/90 bg-white/75 backdrop-blur-xl shadow-[0_8px_24px_rgba(24,24,27,0.06)];
+  }
+
+  .glass-input {
+    @apply border border-stone-200/80 bg-white/80 backdrop-blur-md transition focus:border-[#FE6D73] focus:outline-none focus:ring-2 focus:ring-[#FE6D73]/20;
+  }
+}
