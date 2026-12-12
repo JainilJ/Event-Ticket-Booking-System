@@ -12,13 +12,26 @@ export const databasePool = new Pool({
 
 export const database = drizzle(databasePool, { schema });
 
-export async function checkDatabaseHealth(): Promise<boolean> {
+export async function pingDatabasePool(pool: Pool): Promise<boolean> {
   try {
-    await databasePool.query('SELECT 1');
+    await pool.query('SELECT 1');
     return true;
   } catch {
     return false;
   }
+}
+
+export async function verifyDatabaseConnection(targetConnectionString: string): Promise<boolean> {
+  const temporaryPool = new Pool({ connectionString: targetConnectionString });
+  try {
+    return await pingDatabasePool(temporaryPool);
+  } finally {
+    await temporaryPool.end();
+  }
+}
+
+export async function checkDatabaseHealth(): Promise<boolean> {
+  return pingDatabasePool(databasePool);
 }
 
 export async function closeDatabasePool(): Promise<void> {
