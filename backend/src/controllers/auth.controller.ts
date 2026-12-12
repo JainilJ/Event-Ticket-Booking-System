@@ -11,6 +11,11 @@ const registerBodySchema = z.object({
     .max(72, 'Password must be at most 72 characters')
 });
 
+const loginBodySchema = z.object({
+  email: z.string().trim().toLowerCase().email('Please provide a valid email address'),
+  password: z.string().min(1, 'Password is required')
+});
+
 export function createAuthController(authService: AuthService) {
   return {
     register: async (request: Request, response: Response, next: NextFunction): Promise<void> => {
@@ -25,6 +30,22 @@ export function createAuthController(authService: AuthService) {
 
         const result = await authService.register(parsed.data);
         response.status(201).json(result);
+      } catch (error) {
+        next(error);
+      }
+    },
+    login: async (request: Request, response: Response, next: NextFunction): Promise<void> => {
+      try {
+        const parsed = loginBodySchema.safeParse(request.body);
+        if (!parsed.success) {
+          response.status(400).json({
+            error: parsed.error.issues[0]?.message ?? 'Invalid login payload'
+          });
+          return;
+        }
+
+        const result = await authService.login(parsed.data);
+        response.status(200).json(result);
       } catch (error) {
         next(error);
       }

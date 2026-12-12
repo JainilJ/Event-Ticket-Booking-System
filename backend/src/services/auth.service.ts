@@ -24,6 +24,11 @@ export interface RegisterInput {
   password: string;
 }
 
+export interface LoginInput {
+  email: string;
+  password: string;
+}
+
 export function toPublicUser(user: UserRecord): PublicUser {
   return {
     id: user.id,
@@ -92,5 +97,34 @@ export class AuthService {
       }
       throw error;
     }
+  }
+
+  async login(input: LoginInput): Promise<AuthResponse> {
+    const normalizedEmail = input.email.trim().toLowerCase();
+
+    const [existingUser] = await this.db
+      .select()
+      .from(users)
+      .where(eq(users.email, normalizedEmail));
+
+    if (!existingUser) {
+      throw new AppError('Invalid email or password', 401);
+    }
+
+    const passwordMatches = await bcrypt.compare(input.password, existingUser.passwordHash);
+    if (!passwordMatches) {
+      throw new AppError('Invalid email or password', 401);
+    }
+
+    const token = this.tokenService.signAccessToken({
+      sub: existingUser.id,
+      email: existingUser.email,
+      role: existingUser.role
+    });
+
+    return {
+      token,
+      user: toPublicUser(existingUser)
+    };
   }
 }
