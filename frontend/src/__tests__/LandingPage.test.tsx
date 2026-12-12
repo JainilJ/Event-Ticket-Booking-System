@@ -7,7 +7,7 @@ import { LandingPage } from '../pages/LandingPage';
 
 function renderLandingPage(initialUser: AuthUser | null = null) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <AuthProvider initialUser={initialUser}>
         <LandingPage />
       </AuthProvider>

@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowUpRight, Eye, EyeOff, Sparkles } from 'lucide-react';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { AmbientBackground } from '../components/AmbientBackground';
 import { useAuth } from '../context/AuthContext';
@@ -28,6 +28,12 @@ export function AuthPage({ initialMode = 'login' }: AuthPageProps) {
 
   const isRegisterMode = mode === 'register';
 
+  useEffect(() => {
+    setMode(initialMode);
+    setErrorMessage(null);
+    setInfoNotice(null);
+  }, [initialMode]);
+
   if (user) {
     return <Navigate to="/" replace />;
   }
@@ -36,6 +42,7 @@ export function AuthPage({ initialMode = 'login' }: AuthPageProps) {
     setMode(nextMode);
     setErrorMessage(null);
     setInfoNotice(null);
+    navigate(nextMode === 'register' ? '/register' : '/login', { replace: true });
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -219,6 +226,7 @@ export function AuthPage({ initialMode = 'login' }: AuthPageProps) {
                   id="auth-password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete={isRegisterMode ? 'new-password' : 'current-password'}
+                  maxLength={72}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="Enter your password"
@@ -287,6 +295,7 @@ export function AuthPage({ initialMode = 'login' }: AuthPageProps) {
             <button
               type="submit"
               disabled={isSubmitting}
+              aria-busy={isSubmitting}
               className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#FE6D73] px-5 py-3 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(254,109,115,0.34)] transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <span>

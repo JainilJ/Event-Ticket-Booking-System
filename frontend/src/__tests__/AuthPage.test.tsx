@@ -7,7 +7,10 @@ import { AuthProvider } from '../context/AuthContext';
 
 function renderAuthRoute(initialPath: '/login' | '/register' = '/login') {
   return render(
-    <MemoryRouter initialEntries={[initialPath]}>
+    <MemoryRouter
+      initialEntries={[initialPath]}
+      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+    >
       <AuthProvider>
         <AppRoutes />
       </AuthProvider>
@@ -259,6 +262,142 @@ describe('AuthPage & AuthContext session workflow', () => {
     renderAuthRoute('/login');
     await waitFor(() => {
       expect(localStorage.getItem('ticketflow_auth_token')).toBeNull();
+    });
+  });
+
+  it('stores JWT in sessionStorage when Remember me is unchecked and hydrates from sessionStorage', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            token: 'session-only-token',
+            user: {
+              id: 'user-4',
+              name: 'Session User',
+              email: 'session@example.com',
+              role: 'user',
+              createdAt: '2026-12-12T00:00:00.000Z'
+            }
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            user: {
+              id: 'user-4',
+              name: 'Session User',
+              email: 'session@example.com',
+              role: 'user',
+              createdAt: '2026-12-12T00:00:00.000Z'
+            }
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+
+    const user = userEvent.setup();
+    const { unmount } = renderAuthRoute('/login');
+
+    await user.click(screen.getByLabelText(/remember me/i));
+    await user.type(screen.getByLabelText(/email address/i), 'session@example.com');
+    await user.type(screen.getByLabelText(/^password$/i), 'Password123!');
+    await user.click(screen.getByRole('button', { name: /sign in/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Session User')).toBeInTheDocument();
+    });
+
+    expect(localStorage.getItem('ticketflow_auth_token')).toBeNull();
+    expect(sessionStorage.getItem('ticketflow_auth_token')).toBe('session-only-token');
+    unmount();
+
+    renderAuthRoute('/login');
+    await waitFor(() => {
+      expect(screen.getByText('Session User')).toBeInTheDocument();
+    });
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/auth/me',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: 'Bearer session-only-token'
+        })
+      })
+    );
+  });
+
+  it('clears stale error banners when switching tabs', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: 'Invalid email or password' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    );
+
+    const user = userEvent.setup();
+    renderAuthRoute('/login');
+
+    await user.type(screen.getByLabelText(/email address/i), 'user@example.com');
+    await user.type(screen.getByLabelText(/^password$/i), 'WrongPass123!');
+    await user.click(screen.getByRole('button', { name: /sign in/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password');
+
+    await user.click(screen.getByRole('tab', { name: 'Create Account' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('trims name and email before submission and disables submit while request is in flight', async () => {
+    let resolveResponse!: (value: Response) => void;
+    const pendingResponse = new Promise<Response>((resolve) => {
+      resolveResponse = resolve;
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(pendingResponse);
+
+    const user = userEvent.setup();
+    renderAuthRoute('/register');
+
+    await user.type(screen.getByLabelText(/full name/i), '  Nina Patel  ');
+    await user.type(screen.getByLabelText(/email address/i), '  nina@example.com  ');
+    await user.type(screen.getByLabelText(/^password$/i), 'Password123!');
+
+    const submitButton = screen.getByRole('button', { name: /create account/i });
+    await user.click(submitButton);
+
+    expect(submitButton).toBeDisabled();
+    expect(submitButton).toHaveAttribute('aria-busy', 'true');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/auth/register',
+      expect.objectContaining({
+        body: JSON.stringify({
+          name: 'Nina Patel',
+          email: 'nina@example.com',
+          password: 'Password123!'
+        })
+      })
+    );
+
+    resolveResponse(
+      new Response(
+        JSON.stringify({
+          token: 'jwt-nina',
+          user: {
+            id: 'user-5',
+            name: 'Nina Patel',
+            email: 'nina@example.com',
+            role: 'user',
+            createdAt: '2026-12-12T00:00:00.000Z'
+          }
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Nina Patel')).toBeInTheDocument();
     });
   });
 });
