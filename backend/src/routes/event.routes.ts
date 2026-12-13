@@ -2,7 +2,8 @@ import { Router } from 'express';
 import {
   createEventBodySchema,
   createEventController,
-  searchEventsQuerySchema
+  searchEventsQuerySchema,
+  updateEventBodySchema
 } from '../controllers/event.controller';
 import { createAuthenticateMiddleware, requireAdmin } from '../middleware/auth.middleware';
 import { validateBody, validateQuery } from '../middleware/validateRequest';
@@ -29,6 +30,14 @@ export function createEventRouter(
     validateBody(createEventBodySchema),
     controller.create
   );
+  router.put(
+    '/:id',
+    authenticate,
+    requireAdmin,
+    validateBody(updateEventBodySchema),
+    controller.update
+  );
+  router.delete('/:id', authenticate, requireAdmin, controller.remove);
 
   return router;
 }

@@ -39,6 +39,8 @@ export interface EventSearchFilters {
   maxPrice?: number;
 }
 
+export type UpdateEventInput = Partial<CreateEventInput>;
+
 export function toEventDto(record: EventRecord): EventDto {
   return {
     id: record.id,
@@ -158,5 +160,82 @@ export class EventService {
       .orderBy(asc(events.dateTime));
 
     return records.map(toEventDto);
+  }
+
+  async updateEvent(eventId: string, input: UpdateEventInput): Promise<EventDto> {
+    if (input.dateTime && input.dateTime.getTime() <= this.now().getTime()) {
+      throw new AppError('Event date must be in the future', 400);
+    }
+
+    const [existingEvent] = await this.db
+      .select()
+      .from(events)
+      .where(and(eq(events.id, eventId), isNull(events.deletedAt)));
+
+    if (!existingEvent) {
+      throw new AppError('Event not found', 404);
+    }
+
+    const normalizedCode = input.eventCode ? input.eventCode.trim().toUpperCase() : undefined;
+    if (normalizedCode && normalizedCode !== existingEvent.eventCode) {
+      const [conflictingEvent] = await this.db
+        .select({ id: events.id })
+        .from(events)
+        .where(eq(events.eventCode, normalizedCode));
+
+      if (conflictingEvent) {
+        throw new AppError('Event code already exists', 409);
+      }
+    }
+
+    try {
+      const [updatedEvent] = await this.db
+        .update(events)
+        .set({
+          ...(normalizedCode !== undefined ? { eventCode: normalizedCode } : {}),
+          ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+          ...(input.venue !== undefined ? { venue: input.venue.trim() } : {}),
+          ...(input.category !== undefined ? { category: input.category.trim() } : {}),
+          ...(input.dateTime !== undefined ? { dateTime: input.dateTime } : {}),
+          ...(input.ticketPrice !== undefined
+            ? { ticketPrice: input.ticketPrice.toFixed(2) }
+            : {}),
+          ...(input.seatsAvailable !== undefined
+            ? { seatsAvailable: input.seatsAvailable }
+            : {}),
+          updatedAt: this.now()
+        })
+        .where(and(eq(events.id, eventId), isNull(events.deletedAt)))
+        .returning();
+
+      if (!updatedEvent) {
+        throw new AppError('Event not found', 404);
+      }
+
+      return toEventDto(updatedEvent);
+    } catch (error) {
+      if (isPostgresUniqueViolation(error)) {
+        throw new AppError('Event code already exists', 409);
+      }
+      throw error;
+    }
+  }
+
+  async softDeleteEvent(eventId: string): Promise<{ eventId: string }> {
+    const deletionTime = this.now();
+    const [deletedEvent] = await this.db
+      .update(events)
+      .set({
+        deletedAt: deletionTime,
+        updatedAt: deletionTime
+      })
+      .where(and(eq(events.id, eventId), isNull(events.deletedAt)))
+      .returning({ id: events.id });
+
+    if (!deletedEvent) {
+      throw new AppError('Event not found', 404);
+    }
+
+    return { eventId: deletedEvent.id };
   }
 }

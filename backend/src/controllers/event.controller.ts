@@ -20,6 +20,12 @@ export const createEventBodySchema = z.object({
     .nonnegative('Seats available cannot be negative')
 });
 
+export const updateEventBodySchema = createEventBodySchema
+  .partial()
+  .refine((payload) => Object.keys(payload).length > 0, {
+    message: 'At least one field must be provided to update an event'
+  });
+
 const optionalTrimmedString = z
   .string()
   .trim()
@@ -74,6 +80,25 @@ export function createEventController(eventService: EventService) {
           request.query as unknown as EventSearchFilters
         );
         response.status(200).json({ events: eventsList });
+      } catch (error) {
+        next(error);
+      }
+    },
+    update: async (request: Request, response: Response, next: NextFunction): Promise<void> => {
+      try {
+        const event = await eventService.updateEvent(request.params.id, request.body);
+        response.status(200).json({ event });
+      } catch (error) {
+        next(error);
+      }
+    },
+    remove: async (request: Request, response: Response, next: NextFunction): Promise<void> => {
+      try {
+        const result = await eventService.softDeleteEvent(request.params.id);
+        response.status(200).json({
+          message: 'Event deleted successfully',
+          eventId: result.eventId
+        });
       } catch (error) {
         next(error);
       }
