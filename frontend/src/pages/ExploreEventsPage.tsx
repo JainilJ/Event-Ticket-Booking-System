@@ -72,11 +72,7 @@ export function ExploreEventsPage() {
       return;
     }
 
-    if (
-      startDateFilter !== '' &&
-      endDateFilter !== '' &&
-      new Date(startDateFilter).getTime() > new Date(endDateFilter).getTime()
-    ) {
+    if (startDateFilter !== '' && endDateFilter !== '' && startDateFilter > endDateFilter) {
       setErrorMessage('Start date cannot be after end date');
       return;
     }
@@ -90,8 +86,12 @@ export function ExploreEventsPage() {
         category: categoryFilter,
         minPrice: minPriceFilter,
         maxPrice: maxPriceFilter,
-        startDate: startDateFilter ? new Date(startDateFilter).toISOString() : undefined,
-        endDate: endDateFilter ? new Date(endDateFilter).toISOString() : undefined
+        startDate: startDateFilter
+          ? new Date(`${startDateFilter}T00:00:00.000Z`).toISOString()
+          : undefined,
+        endDate: endDateFilter
+          ? new Date(`${endDateFilter}T23:59:59.999Z`).toISOString()
+          : undefined
       });
       setEventsList(results);
     } catch (error) {
@@ -334,6 +334,7 @@ export function ExploreEventsPage() {
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
               {eventsList.map((item) => {
                 const isSoldOut = item.seatsAvailable <= 0;
+                const hasStarted = new Date(item.dateTime).getTime() <= Date.now();
                 return (
                   <article
                     key={item.id}
@@ -388,6 +389,14 @@ export function ExploreEventsPage() {
                           className="cursor-not-allowed rounded-full bg-zinc-200/80 px-4 py-2 text-xs font-semibold text-zinc-500"
                         >
                           Sold Out
+                        </button>
+                      ) : hasStarted ? (
+                        <button
+                          type="button"
+                          disabled
+                          className="cursor-not-allowed rounded-full bg-zinc-200/80 px-4 py-2 text-xs font-semibold text-zinc-500"
+                        >
+                          Event Started
                         </button>
                       ) : (
                         <button
