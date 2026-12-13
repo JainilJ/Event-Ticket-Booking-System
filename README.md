@@ -1,20 +1,118 @@
-# Event Ticket Booking System
+# Event Ticket Booking System (TicketFlow)
 
-A full-stack Event Ticket Booking System built using strict Test-Driven Development (TDD), clean MVC architecture, TypeScript, Express, Drizzle ORM, PostgreSQL, and React + Tailwind CSS.
+A full-stack Event Ticket Booking System built using strict Test-Driven Development (TDD), clean MVC + Service layered architecture, TypeScript, Express, Drizzle ORM, PostgreSQL, and React + Tailwind CSS.
 
 ## Project Overview
-- **Backend:** RESTful API with JWT authentication, role-based access control (Admin / User), event management, search/filtering, concurrent-safe ticket booking, and booking cancellations.
-- **Frontend:** Responsive Single-Page Application (SPA) built with React and Tailwind CSS.
+- **Backend:** RESTful API with JWT authentication, role-based access control (`admin` / `user`), event management, multi-criteria search/filtering, pessimistic row-level locking (`SELECT ... FOR UPDATE`), idempotent ticket booking (`Idempotency-Key`), and transactional cancellations.
+- **Frontend:** Glassmorphic Single-Page Application (SPA) built with React, Vite, and Tailwind CSS covering authentication, live event browsing & search, interactive booking modal, booking passbook & cancellations, and an admin control hub.
 - **Architecture & Decisions:** See [docs/architecture.md](docs/architecture.md) and [docs/decisions/](docs/decisions/).
 
+## Concurrency & Idempotency Guarantees
+- **Zero Overselling (`POST /api/events/:id/book`, `POST /api/events/:id/add-seats`):** Transactions lock the target `events` row with `SELECT ... FOR UPDATE` before validating availability or mutating `seats_available`.
+- **Deadlock Freedom (`events -> bookings` lock ordering):** Every transaction touching both tables (`bookTickets`, `cancelBooking`, `softDeleteEvent`) locks `events` before `bookings`.
+- **Idempotent Retries (`Idempotency-Key`):** Client requests supplying `Idempotency-Key` are deduplicated per user via a unique index on `(user_id, idempotency_key)` and pre/post-lock checks. Safe replays return `200 OK` with `X-Idempotent-Replay: true`; reusing a key with different `eventId` or `tickets` returns `409 Conflict`.
+- **Historical Price Snapshotting & Soft-Delete Cascade:** `bookings.total_price` is snapshotted in integer cents at booking time. Deleting an upcoming event soft-deletes the event (`deleted_at`) and cancels its `confirmed` upcoming bookings in one transaction while preserving past-event history.
+
 ## Setup & Running Locally
-*Detailed backend, database, and frontend setup instructions will be updated as each module is implemented.*
+
+### Prerequisites
+- Node.js 20+ and npm
+- Docker Desktop (for PostgreSQL dev and test instances)
+
+### 1. Start PostgreSQL Databases
+```bash
+docker compose up -d
+```
+This starts:
+- Development DB on `localhost:5434` (`event_booking_dev`)
+- Test DB on `localhost:5433` (`event_booking_test`)
+
+### 2. Configure & Run Backend
+Create `backend/.env` (optional; defaults in `backend/src/config/env.ts` match `docker-compose.yml`):
+```env
+PORT=4000
+DATABASE_URL=postgresql://postgres:postgres@localhost:5434/event_booking_dev
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5433/event_booking_test
+JWT_SECRET=replace-with-a-strong-secret-at-least-16-chars
+JWT_EXPIRES_IN=24h
+ADMIN_NAME=TicketFlow Admin
+ADMIN_EMAIL=admin@ticketflow.com
+ADMIN_PASSWORD=Admin@12345
+```
+
+Install dependencies, push the Drizzle schema, seed the admin user, and start the API:
+```bash
+cd backend
+npm install
+npx drizzle-kit push --force
+npm run db:seed
+npm run dev
+```
+
+To push schema to the test database as well:
+```bash
+# PowerShell
+$env:DATABASE_URL="postgresql://postgres:postgres@localhost:5433/event_booking_test"; npx drizzle-kit push --force
+```
+
+### 3. Configure & Run Frontend
+```bash
+cd frontend
+npm install
+npm run dev
+```
+The Vite dev server proxies `/api` requests to `http://localhost:4000`.
+
+## API Reference
+
+| Method | Endpoint | Auth / Role | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Public | Database health check |
+| `POST` | `/api/auth/register` | Public | Register a standard user and return JWT |
+| `POST` | `/api/auth/login` | Public | Authenticate user and return JWT |
+| `GET` | `/api/auth/me` | Authenticated | Return current user profile |
+| `GET` | `/api/events` | Authenticated | List upcoming non-deleted events |
+| `GET` | `/api/events/search` | Authenticated | Filter upcoming events (`name`, `venue`, `category`, `startDate`, `endDate`, `minPrice`, `maxPrice`) |
+| `POST` | `/api/events` | Admin | Create an upcoming event (unique `eventCode`) |
+| `PUT` | `/api/events/:id` | Admin | Update event fields |
+| `DELETE` | `/api/events/:id` | Admin | Soft-delete event and auto-cancel upcoming confirmed bookings |
+| `POST` | `/api/events/:id/book` | Authenticated | Book tickets (supports `Idempotency-Key` header) |
+| `POST` | `/api/events/:id/add-seats` | Admin | Replenish `seatsAvailable` transactionally |
+| `GET` | `/api/bookings/me` | Authenticated | List caller's bookings newest-first (includes soft-deleted events) |
+| `POST` | `/api/bookings/:id/cancel` | Owner | Cancel upcoming confirmed booking and restore seats |
 
 ## Test Report
-*Test execution results and coverage metrics will be added here.*
 
-## Screenshots
-*Application screenshots will be added once the frontend is complete.*
+All automated suites run against real PostgreSQL (`localhost:5433`) for backend integration/concurrency tests and `jsdom` + React Testing Library for frontend UI flows.
+
+### Run Tests & Builds
+```bash
+# Backend
+cd backend
+npm run typecheck
+npm run build
+npm run test:coverage
+
+# Frontend
+cd frontend
+npm run typecheck
+npm run build
+npm run test:coverage
+```
+
+### Latest Verified Results
+- **Backend (`vitest run --coverage`):** 12 test files passed, **69 / 69 tests passed**
+  - Coverage: **92.90% Statements**, **87.90% Branches**, **91.17% Functions**, **92.90% Lines** (`booking.service.ts`: 96.72% lines, `event.service.ts`: 92.73% lines)
+  - TypeScript typecheck (`tsc --noEmit`) and build (`tsc`): passed with 0 errors
+- **Frontend (`vitest run --coverage`):** 6 test files passed, **30 / 30 tests passed**
+  - Coverage: **96.49% Statements**, **87.01% Branches**, **88.67% Functions**, **96.49% Lines**
+  - Production build (`tsc --noEmit && vite build`): passed (`dist/assets/index-Z2y-oxy-.js` 242.77 kB)
 
 ## My AI Usage
-*Detailed documentation of AI tools used, how they were leveraged, and workflow reflections will be maintained here.*
+- **Tools Used:** Antigravity coding assistant across planning and implementation sessions. Raw, unedited session logs are preserved in `prompts/`.
+- **Workflow & Practices:**
+  - Followed strict **Red-Green-Refactor** TDD for every vertical slice: wrote failing tests first, verified expected failures via Vitest, committed `test:` commits, implemented minimal production code, verified green suites, committed `feat:` commits, and extracted clean helpers in `refactor:` commits.
+  - Applied `Co-authored-by: Antigravity <antigravity@users.noreply.github.com>` trailers on all AI-assisted commits.
+- **Human Verification & Engineering Judgment:**
+  - Enforced real PostgreSQL concurrency tests (`Promise.all` booking contention, concurrent idempotency replays, concurrent cancellations, and interleaved booking/cancellation deadlock checks) rather than mocked DB stubs.
+  - Verified deterministic time-sensitive behavior via injectable `Clock` providers (`createApp({ now })`) and documented every major architectural trade-off in [docs/decisions/](docs/decisions/).
