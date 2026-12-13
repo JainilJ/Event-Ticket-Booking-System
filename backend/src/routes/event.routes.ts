@@ -16,6 +16,8 @@ export function createEventRouter(
   const authenticate = createAuthenticateMiddleware(resolvedTokenService);
   const controller = createEventController(resolvedEventService);
 
+  router.get('/', authenticate, controller.listUpcoming);
+  router.get('/search', authenticate, controller.search);
   router.post(
     '/',
     authenticate,

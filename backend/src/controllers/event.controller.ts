@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
+import { AppError } from '../middleware/errorHandler';
 import { EventService } from '../services/event.service';
 
 export const createEventBodySchema = z.object({
@@ -20,12 +21,64 @@ export const createEventBodySchema = z.object({
     .nonnegative('Seats available cannot be negative')
 });
 
+const optionalTrimmedString = z
+  .string()
+  .trim()
+  .transform((value) => (value.length > 0 ? value : undefined))
+  .optional();
+
+const optionalDateParam = z
+  .preprocess(
+    (value) => (value === '' || value === undefined ? undefined : value),
+    z.coerce.date({ invalid_type_error: 'Invalid date filter' }).optional()
+  );
+
+const optionalPriceParam = z.preprocess(
+  (value) => (value === '' || value === undefined ? undefined : value),
+  z.coerce.number({ invalid_type_error: 'Invalid price filter' }).nonnegative().optional()
+);
+
+export const searchEventsQuerySchema = z.object({
+  name: optionalTrimmedString,
+  venue: optionalTrimmedString,
+  category: optionalTrimmedString,
+  startDate: optionalDateParam,
+  endDate: optionalDateParam,
+  minPrice: optionalPriceParam,
+  maxPrice: optionalPriceParam
+});
+
 export function createEventController(eventService: EventService) {
   return {
     create: async (request: Request, response: Response, next: NextFunction): Promise<void> => {
       try {
         const event = await eventService.createEvent(request.body);
         response.status(201).json({ event });
+      } catch (error) {
+        next(error);
+      }
+    },
+    listUpcoming: async (
+      _request: Request,
+      response: Response,
+      next: NextFunction
+    ): Promise<void> => {
+      try {
+        const eventsList = await eventService.listUpcomingEvents();
+        response.status(200).json({ events: eventsList });
+      } catch (error) {
+        next(error);
+      }
+    },
+    search: async (request: Request, response: Response, next: NextFunction): Promise<void> => {
+      try {
+        const parsed = searchEventsQuerySchema.safeParse(request.query);
+        if (!parsed.success) {
+          throw new AppError(parsed.error.issues[0]?.message ?? 'Invalid search query', 400);
+        }
+
+        const eventsList = await eventService.searchUpcomingEvents(parsed.data);
+        response.status(200).json({ events: eventsList });
       } catch (error) {
         next(error);
       }

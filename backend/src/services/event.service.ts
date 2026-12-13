@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, ilike, isNull, lte, SQL } from 'drizzle-orm';
 import { database } from '../config/database';
 import { isPostgresUniqueViolation } from '../db/errors';
 import { EventRecord, events } from '../db/schema';
@@ -27,6 +27,16 @@ export interface CreateEventInput {
   dateTime: Date;
   ticketPrice: number;
   seatsAvailable: number;
+}
+
+export interface EventSearchFilters {
+  name?: string;
+  venue?: string;
+  category?: string;
+  startDate?: Date;
+  endDate?: Date;
+  minPrice?: number;
+  maxPrice?: number;
 }
 
 export function toEventDto(record: EventRecord): EventDto {
@@ -88,5 +98,71 @@ export class EventService {
       }
       throw error;
     }
+  }
+
+  async listUpcomingEvents(): Promise<EventDto[]> {
+    const records = await this.db
+      .select()
+      .from(events)
+      .where(and(isNull(events.deletedAt), gt(events.dateTime, this.now())))
+      .orderBy(asc(events.dateTime));
+
+    return records.map(toEventDto);
+  }
+
+  async searchUpcomingEvents(filters: EventSearchFilters): Promise<EventDto[]> {
+    if (
+      filters.minPrice !== undefined &&
+      filters.maxPrice !== undefined &&
+      filters.minPrice > filters.maxPrice
+    ) {
+      throw new AppError('Minimum price cannot exceed maximum price', 400);
+    }
+
+    if (
+      filters.startDate !== undefined &&
+      filters.endDate !== undefined &&
+      filters.startDate.getTime() > filters.endDate.getTime()
+    ) {
+      throw new AppError('Start date cannot be after end date', 400);
+    }
+
+    const conditions: SQL[] = [isNull(events.deletedAt), gt(events.dateTime, this.now())];
+
+    if (filters.name) {
+      conditions.push(ilike(events.name, `%${filters.name}%`));
+    }
+
+    if (filters.venue) {
+      conditions.push(ilike(events.venue, `%${filters.venue}%`));
+    }
+
+    if (filters.category) {
+      conditions.push(ilike(events.category, filters.category));
+    }
+
+    if (filters.startDate) {
+      conditions.push(gte(events.dateTime, filters.startDate));
+    }
+
+    if (filters.endDate) {
+      conditions.push(lte(events.dateTime, filters.endDate));
+    }
+
+    if (filters.minPrice !== undefined) {
+      conditions.push(gte(events.ticketPrice, filters.minPrice.toFixed(2)));
+    }
+
+    if (filters.maxPrice !== undefined) {
+      conditions.push(lte(events.ticketPrice, filters.maxPrice.toFixed(2)));
+    }
+
+    const records = await this.db
+      .select()
+      .from(events)
+      .where(and(...conditions))
+      .orderBy(asc(events.dateTime));
+
+    return records.map(toEventDto);
   }
 }
