@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { AuthPage } from './pages/AuthPage';
+import { ExploreEventsPage } from './pages/ExploreEventsPage';
 import { LandingPage } from './pages/LandingPage';
 
 export function AppRoutes() {
@@ -9,6 +10,7 @@ export function AppRoutes() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<AuthPage initialMode="login" />} />
       <Route path="/register" element={<AuthPage initialMode="register" />} />
+      <Route path="/events" element={<ExploreEventsPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

@@ -60,12 +60,17 @@ function persistStoredToken(token: string, rememberMe: boolean): void {
 interface AuthProviderProps {
   children: ReactNode;
   initialUser?: AuthUser | null;
+  initialToken?: string | null;
 }
 
-export function AuthProvider({ children, initialUser = null }: AuthProviderProps) {
+export function AuthProvider({
+  children,
+  initialUser = null,
+  initialToken = null
+}: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(initialUser);
   const [token, setToken] = useState<string | null>(() =>
-    initialUser ? null : readStoredToken()
+    initialToken ?? (initialUser ? null : readStoredToken())
   );
   const [isLoading, setIsLoading] = useState<boolean>(() => !initialUser && Boolean(readStoredToken()));
 
