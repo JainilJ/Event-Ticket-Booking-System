@@ -70,6 +70,40 @@ export function createBookingController(bookingService: BookingService) {
       } catch (error) {
         next(error);
       }
+    },
+    listMyBookings: async (
+      request: Request,
+      response: Response,
+      next: NextFunction
+    ): Promise<void> => {
+      try {
+        const userId = request.authenticatedUser?.id;
+        if (!userId) {
+          throw new AppError('Authentication required', 401);
+        }
+
+        const userBookings = await bookingService.listUserBookings(userId);
+        response.status(200).json({ bookings: userBookings });
+      } catch (error) {
+        next(error);
+      }
+    },
+    cancelBooking: async (
+      request: Request,
+      response: Response,
+      next: NextFunction
+    ): Promise<void> => {
+      try {
+        const userId = request.authenticatedUser?.id;
+        if (!userId) {
+          throw new AppError('Authentication required', 401);
+        }
+
+        const booking = await bookingService.cancelBooking(request.params.id, userId);
+        response.status(200).json({ booking });
+      } catch (error) {
+        next(error);
+      }
     }
   };
 }

@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { database } from '../config/database';
 import { isPostgresUniqueViolation } from '../db/errors';
 import { BookingRecord, BookingStatus, bookings, events } from '../db/schema';
@@ -13,6 +13,19 @@ export interface BookingDto {
   totalPrice: number;
   bookedAt: Date;
   status: BookingStatus;
+}
+
+export interface BookingWithEventDto extends BookingDto {
+  event: {
+    id: string;
+    eventCode: string;
+    name: string;
+    venue: string;
+    category: string;
+    dateTime: Date;
+    ticketPrice: number;
+    deletedAt: Date | null;
+  };
 }
 
 export interface BookTicketsInput {
@@ -183,6 +196,97 @@ export class BookingService {
         .returning();
 
       return toEventDto(updatedEvent);
+    });
+  }
+
+  async listUserBookings(userId: string): Promise<BookingWithEventDto[]> {
+    const rows = await this.db
+      .select({
+        booking: bookings,
+        event: {
+          id: events.id,
+          eventCode: events.eventCode,
+          name: events.name,
+          venue: events.venue,
+          category: events.category,
+          dateTime: events.dateTime,
+          ticketPrice: events.ticketPrice,
+          deletedAt: events.deletedAt
+        }
+      })
+      .from(bookings)
+      .innerJoin(events, eq(bookings.eventId, events.id))
+      .where(eq(bookings.userId, userId))
+      .orderBy(desc(bookings.bookedAt));
+
+    return rows.map(({ booking, event }) => ({
+      ...toBookingDto(booking),
+      event: {
+        ...event,
+        ticketPrice: Number(event.ticketPrice)
+      }
+    }));
+  }
+
+  async cancelBooking(bookingId: string, userId: string): Promise<BookingDto> {
+    const cancelTime = this.now();
+
+    const [bookingRef] = await this.db
+      .select({ eventId: bookings.eventId })
+      .from(bookings)
+      .where(eq(bookings.id, bookingId));
+
+    if (!bookingRef) {
+      throw new AppError('Booking not found', 404);
+    }
+
+    return this.db.transaction(async (tx) => {
+      // Acquire locks in strict order (events -> bookings) to prevent deadlocks with bookTickets.
+      const [lockedEvent] = await tx
+        .select()
+        .from(events)
+        .where(eq(events.id, bookingRef.eventId))
+        .for('update');
+
+      const [lockedBooking] = await tx
+        .select()
+        .from(bookings)
+        .where(eq(bookings.id, bookingId))
+        .for('update');
+
+      if (!lockedBooking) {
+        throw new AppError('Booking not found', 404);
+      }
+
+      if (lockedBooking.userId !== userId) {
+        throw new AppError('You can only cancel your own bookings', 403);
+      }
+
+      if (lockedBooking.status === 'cancelled') {
+        throw new AppError('Booking is already cancelled', 409);
+      }
+
+      if (!lockedEvent || lockedEvent.dateTime.getTime() <= cancelTime.getTime()) {
+        throw new AppError('Cannot cancel a booking after the event has started', 400);
+      }
+
+      const [updatedBooking] = await tx
+        .update(bookings)
+        .set({ status: 'cancelled' })
+        .where(eq(bookings.id, bookingId))
+        .returning();
+
+      if (!lockedEvent.deletedAt) {
+        await tx
+          .update(events)
+          .set({
+            seatsAvailable: sql`${events.seatsAvailable} + ${lockedBooking.tickets}`,
+            updatedAt: cancelTime
+          })
+          .where(eq(events.id, lockedEvent.id));
+      }
+
+      return toBookingDto(updatedBooking);
     });
   }
 }

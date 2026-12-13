@@ -4,6 +4,7 @@ import { checkDatabaseHealth as defaultDatabaseHealthCheck } from './config/data
 import { DatabaseHealthCheck } from './controllers/health.controller';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { createAuthRouter } from './routes/auth.routes';
+import { createBookingRouter } from './routes/booking.routes';
 import { createEventRouter } from './routes/event.routes';
 import { createHealthRouter } from './routes/health.routes';
 import { AuthService } from './services/auth.service';
@@ -37,6 +38,10 @@ export function createApp(dependencies: AppDependencies = {}): Express {
       dependencies.now,
       dependencies.bookingService
     )
+  );
+  app.use(
+    '/api/bookings',
+    createBookingRouter(dependencies.bookingService, dependencies.tokenService, dependencies.now)
   );
 
   app.use(notFoundHandler);

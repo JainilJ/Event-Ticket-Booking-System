@@ -1,7 +1,7 @@
 import { and, asc, eq, gt, gte, ilike, isNull, lte, SQL } from 'drizzle-orm';
 import { database } from '../config/database';
 import { isPostgresUniqueViolation } from '../db/errors';
-import { EventRecord, events } from '../db/schema';
+import { EventRecord, bookings, events } from '../db/schema';
 import { AppError } from '../middleware/errorHandler';
 
 export type Clock = () => Date;
@@ -223,19 +223,35 @@ export class EventService {
 
   async softDeleteEvent(eventId: string): Promise<{ eventId: string }> {
     const deletionTime = this.now();
-    const [deletedEvent] = await this.db
-      .update(events)
-      .set({
-        deletedAt: deletionTime,
-        updatedAt: deletionTime
-      })
-      .where(and(eq(events.id, eventId), isNull(events.deletedAt)))
-      .returning({ id: events.id });
 
-    if (!deletedEvent) {
-      throw new AppError('Event not found', 404);
-    }
+    return this.db.transaction(async (tx) => {
+      // Lock the event row first so concurrent bookings cannot slip in before soft-delete.
+      const [lockedEvent] = await tx
+        .select()
+        .from(events)
+        .where(and(eq(events.id, eventId), isNull(events.deletedAt)))
+        .for('update');
 
-    return { eventId: deletedEvent.id };
+      if (!lockedEvent) {
+        throw new AppError('Event not found', 404);
+      }
+
+      await tx
+        .update(events)
+        .set({
+          deletedAt: deletionTime,
+          updatedAt: deletionTime
+        })
+        .where(eq(events.id, eventId));
+
+      if (lockedEvent.dateTime.getTime() > deletionTime.getTime()) {
+        await tx
+          .update(bookings)
+          .set({ status: 'cancelled' })
+          .where(and(eq(bookings.eventId, eventId), eq(bookings.status, 'confirmed')));
+      }
+
+      return { eventId: lockedEvent.id };
+    });
   }
 }
