@@ -4,14 +4,18 @@ import { checkDatabaseHealth as defaultDatabaseHealthCheck } from './config/data
 import { DatabaseHealthCheck } from './controllers/health.controller';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { createAuthRouter } from './routes/auth.routes';
+import { createEventRouter } from './routes/event.routes';
 import { createHealthRouter } from './routes/health.routes';
 import { AuthService } from './services/auth.service';
+import { Clock, EventService } from './services/event.service';
 import { TokenService } from './services/token.service';
 
 export interface AppDependencies {
   checkDatabaseHealth?: DatabaseHealthCheck;
   authService?: AuthService;
+  eventService?: EventService;
   tokenService?: TokenService;
+  now?: Clock;
 }
 
 export function createApp(dependencies: AppDependencies = {}): Express {
@@ -23,6 +27,10 @@ export function createApp(dependencies: AppDependencies = {}): Express {
 
   app.use('/api/health', createHealthRouter(checkDatabaseHealth));
   app.use('/api/auth', createAuthRouter(dependencies.authService, dependencies.tokenService));
+  app.use(
+    '/api/events',
+    createEventRouter(dependencies.eventService, dependencies.tokenService, dependencies.now)
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);

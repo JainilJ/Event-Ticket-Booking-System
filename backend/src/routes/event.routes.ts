@@ -1,0 +1,28 @@
+import { Router } from 'express';
+import { createEventBodySchema, createEventController } from '../controllers/event.controller';
+import { createAuthenticateMiddleware, requireAdmin } from '../middleware/auth.middleware';
+import { validateBody } from '../middleware/validateRequest';
+import { Clock, EventService } from '../services/event.service';
+import { TokenService } from '../services/token.service';
+
+export function createEventRouter(
+  eventService?: EventService,
+  tokenService?: TokenService,
+  now?: Clock
+): Router {
+  const router = Router();
+  const resolvedTokenService = tokenService ?? new TokenService();
+  const resolvedEventService = eventService ?? new EventService(undefined, now);
+  const authenticate = createAuthenticateMiddleware(resolvedTokenService);
+  const controller = createEventController(resolvedEventService);
+
+  router.post(
+    '/',
+    authenticate,
+    requireAdmin,
+    validateBody(createEventBodySchema),
+    controller.create
+  );
+
+  return router;
+}
