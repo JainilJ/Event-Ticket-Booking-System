@@ -211,4 +211,125 @@ describe('ExploreEventsPage', () => {
       /minimum price cannot exceed maximum price/i
     );
   });
+
+  it('opens BookingModal, computes live total, sends Idempotency-Key, and decrements seats on success', async () => {
+    let resolveBooking!: (value: Response) => void;
+    const pendingBookingPromise = new Promise<Response>((resolve) => {
+      resolveBooking = resolve;
+    });
+
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            events: [
+              {
+                id: 'ev-1',
+                eventCode: 'TECH-2026',
+                name: 'Global Tech Summit 2026',
+                venue: 'Austin Center',
+                category: 'Conferences',
+                dateTime: '2026-12-28T09:00:00.000Z',
+                ticketPrice: 120,
+                seatsAvailable: 10,
+                createdAt: '2026-12-12T00:00:00.000Z',
+                updatedAt: '2026-12-12T00:00:00.000Z'
+              }
+            ]
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+      .mockReturnValueOnce(pendingBookingPromise);
+
+    const user = userEvent.setup();
+    renderEventsRoute();
+
+    await screen.findByText('Global Tech Summit 2026');
+    await user.click(screen.getByRole('button', { name: /book ticket/i }));
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    const ticketsInput = screen.getByLabelText(/number of tickets/i);
+    await user.clear(ticketsInput);
+    await user.type(ticketsInput, '3');
+    expect(screen.getByText(/\$360\.00/)).toBeInTheDocument();
+
+    const confirmButton = screen.getByRole('button', { name: /confirm booking/i });
+    await user.click(confirmButton);
+    expect(confirmButton).toBeDisabled();
+
+    resolveBooking(
+      new Response(
+        JSON.stringify({
+          booking: {
+            id: 'bk-1',
+            userId: 'user-1',
+            eventId: 'ev-1',
+            tickets: 3,
+            totalPrice: 360,
+            bookedAt: '2026-12-15T12:00:00.000Z',
+            status: 'confirmed'
+          }
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    expect(screen.getByText('7 seats available')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /view my bookings/i })).toHaveAttribute(
+      'href',
+      '/bookings'
+    );
+
+    const [, bookCallInit] = fetchMock.mock.calls[1];
+    const headers = bookCallInit?.headers as Record<string, string>;
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/events/ev-1/book');
+    expect(headers['Idempotency-Key']).toBeTruthy();
+  });
+
+  it('surfaces server 409 errors inside BookingModal without closing it', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            events: [
+              {
+                id: 'ev-1',
+                eventCode: 'TECH-2026',
+                name: 'Global Tech Summit 2026',
+                venue: 'Austin Center',
+                category: 'Conferences',
+                dateTime: '2026-12-28T09:00:00.000Z',
+                ticketPrice: 120,
+                seatsAvailable: 5,
+                createdAt: '2026-12-12T00:00:00.000Z',
+                updatedAt: '2026-12-12T00:00:00.000Z'
+              }
+            ]
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: 'Insufficient seats available' }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      );
+
+    const user = userEvent.setup();
+    renderEventsRoute();
+
+    await screen.findByText('Global Tech Summit 2026');
+    await user.click(screen.getByRole('button', { name: /book ticket/i }));
+    await user.click(screen.getByRole('button', { name: /confirm booking/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Insufficient seats available');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
 });
