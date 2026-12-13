@@ -14,3 +14,16 @@ export function validateBody<TSchema extends ZodTypeAny>(schema: TSchema): Reque
     next();
   };
 }
+
+export function validateQuery<TSchema extends ZodTypeAny>(schema: TSchema): RequestHandler {
+  return (request: Request, _response: Response, next: NextFunction): void => {
+    const parsed = schema.safeParse(request.query);
+    if (!parsed.success) {
+      next(new AppError(parsed.error.issues[0]?.message ?? 'Invalid query parameters', 400));
+      return;
+    }
+
+    request.query = parsed.data;
+    next();
+  };
+}

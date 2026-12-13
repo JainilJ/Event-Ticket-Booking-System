@@ -101,13 +101,7 @@ export class EventService {
   }
 
   async listUpcomingEvents(): Promise<EventDto[]> {
-    const records = await this.db
-      .select()
-      .from(events)
-      .where(and(isNull(events.deletedAt), gt(events.dateTime, this.now())))
-      .orderBy(asc(events.dateTime));
-
-    return records.map(toEventDto);
+    return this.searchUpcomingEvents({});
   }
 
   async searchUpcomingEvents(filters: EventSearchFilters): Promise<EventDto[]> {

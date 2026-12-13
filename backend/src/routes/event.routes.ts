@@ -1,7 +1,11 @@
 import { Router } from 'express';
-import { createEventBodySchema, createEventController } from '../controllers/event.controller';
+import {
+  createEventBodySchema,
+  createEventController,
+  searchEventsQuerySchema
+} from '../controllers/event.controller';
 import { createAuthenticateMiddleware, requireAdmin } from '../middleware/auth.middleware';
-import { validateBody } from '../middleware/validateRequest';
+import { validateBody, validateQuery } from '../middleware/validateRequest';
 import { Clock, EventService } from '../services/event.service';
 import { TokenService } from '../services/token.service';
 
@@ -17,7 +21,7 @@ export function createEventRouter(
   const controller = createEventController(resolvedEventService);
 
   router.get('/', authenticate, controller.listUpcoming);
-  router.get('/search', authenticate, controller.search);
+  router.get('/search', authenticate, validateQuery(searchEventsQuerySchema), controller.search);
   router.post(
     '/',
     authenticate,

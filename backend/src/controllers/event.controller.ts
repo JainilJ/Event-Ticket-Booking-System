@@ -1,7 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
-import { AppError } from '../middleware/errorHandler';
-import { EventService } from '../services/event.service';
+import { EventSearchFilters, EventService } from '../services/event.service';
 
 export const createEventBodySchema = z.object({
   eventCode: z
@@ -27,11 +26,10 @@ const optionalTrimmedString = z
   .transform((value) => (value.length > 0 ? value : undefined))
   .optional();
 
-const optionalDateParam = z
-  .preprocess(
-    (value) => (value === '' || value === undefined ? undefined : value),
-    z.coerce.date({ invalid_type_error: 'Invalid date filter' }).optional()
-  );
+const optionalDateParam = z.preprocess(
+  (value) => (value === '' || value === undefined ? undefined : value),
+  z.coerce.date({ invalid_type_error: 'Invalid date filter' }).optional()
+);
 
 const optionalPriceParam = z.preprocess(
   (value) => (value === '' || value === undefined ? undefined : value),
@@ -72,12 +70,9 @@ export function createEventController(eventService: EventService) {
     },
     search: async (request: Request, response: Response, next: NextFunction): Promise<void> => {
       try {
-        const parsed = searchEventsQuerySchema.safeParse(request.query);
-        if (!parsed.success) {
-          throw new AppError(parsed.error.issues[0]?.message ?? 'Invalid search query', 400);
-        }
-
-        const eventsList = await eventService.searchUpcomingEvents(parsed.data);
+        const eventsList = await eventService.searchUpcomingEvents(
+          request.query as unknown as EventSearchFilters
+        );
         response.status(200).json({ events: eventsList });
       } catch (error) {
         next(error);
