@@ -11,38 +11,12 @@ import {
 import { AmbientBackground } from '../components/AmbientBackground';
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
-
-const ADMIN_CATEGORIES = [
-  'Music & Festivals',
-  'Conferences',
-  'Sports',
-  'Theatre & Arts',
-  'Comedy',
-  'Workshops'
-];
-
-function toDateTimeLocalValue(isoString: string): string {
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-  return date.toISOString().slice(0, 16);
-}
-
-function formatAdminDate(isoString: string): string {
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return isoString;
-  }
-  return date.toLocaleString('en-US', {
-    month: 'short',
-    day: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'UTC'
-  });
-}
+import {
+  EVENT_CATEGORIES,
+  formatEventDateUtc,
+  formatTicketPrice,
+  toDateTimeLocalUtc
+} from '../utils/eventFormatting';
 
 export function AdminDashboardPage() {
   const { user, token, isLoading: authLoading } = useAuth();
@@ -59,7 +33,7 @@ export function AdminDashboardPage() {
   const [eventCode, setEventCode] = useState('');
   const [name, setName] = useState('');
   const [venue, setVenue] = useState('');
-  const [category, setCategory] = useState(ADMIN_CATEGORIES[0]);
+  const [category, setCategory] = useState<string>(EVENT_CATEGORIES[0]);
   const [dateTime, setDateTime] = useState('');
   const [ticketPrice, setTicketPrice] = useState('');
   const [seatsAvailable, setSeatsAvailable] = useState('');
@@ -99,7 +73,7 @@ export function AdminDashboardPage() {
     setEventCode('');
     setName('');
     setVenue('');
-    setCategory(ADMIN_CATEGORIES[0]);
+    setCategory(EVENT_CATEGORIES[0]);
     setDateTime('');
     setTicketPrice('');
     setSeatsAvailable('');
@@ -113,8 +87,12 @@ export function AdminDashboardPage() {
     setEventCode(item.eventCode);
     setName(item.name);
     setVenue(item.venue);
-    setCategory(ADMIN_CATEGORIES.includes(item.category) ? item.category : ADMIN_CATEGORIES[0]);
-    setDateTime(toDateTimeLocalValue(item.dateTime));
+    setCategory(
+      (EVENT_CATEGORIES as readonly string[]).includes(item.category)
+        ? item.category
+        : EVENT_CATEGORIES[0]
+    );
+    setDateTime(toDateTimeLocalUtc(item.dateTime));
     setTicketPrice(String(item.ticketPrice));
     setSeatsAvailable(String(item.seatsAvailable));
   };
@@ -301,7 +279,7 @@ export function AdminDashboardPage() {
                     onChange={(event) => setCategory(event.target.value)}
                     className="glass-input mt-1 w-full rounded-xl px-3 py-2 text-sm text-zinc-900"
                   >
-                    {ADMIN_CATEGORIES.map((option) => (
+                    {EVENT_CATEGORIES.map((option) => (
                       <option key={option} value={option}>
                         {option}
                       </option>
@@ -436,14 +414,14 @@ export function AdminDashboardPage() {
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <Calendar className="h-3 w-3 text-[#227C9D]" />
-                          {formatAdminDate(item.dateTime)} UTC
+                          {formatEventDateUtc(item.dateTime)} UTC
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <Users className="h-3 w-3 text-[#17C3B2]" />
                           {item.seatsAvailable} seats
                         </span>
                         <span className="font-bold text-zinc-900">
-                          ${item.ticketPrice.toFixed(2)}
+                          {formatTicketPrice(item.ticketPrice)}
                         </span>
                       </div>
                     </div>

@@ -5,30 +5,11 @@ import { EventItem, fetchUpcomingEvents, searchEvents } from '../api/events.api'
 import { AmbientBackground } from '../components/AmbientBackground';
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
-
-const EVENT_CATEGORIES = [
-  'Music & Festivals',
-  'Conferences',
-  'Sports',
-  'Theatre & Arts',
-  'Comedy',
-  'Workshops'
-];
-
-function formatEventDate(isoString: string): string {
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return isoString;
-  }
-  return date.toLocaleString('en-US', {
-    month: 'short',
-    day: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'UTC'
-  });
-}
+import {
+  EVENT_CATEGORIES,
+  formatEventDateUtc,
+  formatTicketPrice
+} from '../utils/eventFormatting';
 
 export function ExploreEventsPage() {
   const { user, token, isLoading: authLoading } = useAuth();
@@ -342,7 +323,7 @@ export function ExploreEventsPage() {
                         </p>
                         <p className="flex items-center gap-1.5">
                           <Calendar className="h-3.5 w-3.5 text-[#227C9D]" />
-                          <span>{formatEventDate(item.dateTime)} UTC</span>
+                          <span>{formatEventDateUtc(item.dateTime)} UTC</span>
                         </p>
                         <p className="flex items-center gap-1.5">
                           <Users className="h-3.5 w-3.5 text-[#17C3B2]" />
@@ -359,7 +340,7 @@ export function ExploreEventsPage() {
                           Ticket Price
                         </p>
                         <p className="text-lg font-extrabold text-zinc-950">
-                          ${item.ticketPrice.toFixed(2)}
+                          {formatTicketPrice(item.ticketPrice)}
                         </p>
                       </div>
 
