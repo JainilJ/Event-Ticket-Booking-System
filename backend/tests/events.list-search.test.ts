@@ -163,5 +163,17 @@ describe('GET /api/events and GET /api/events/search', () => {
     expect(invertedDate.body).toEqual({
       error: 'Start date cannot be after end date'
     });
+
+    const invalidPrice = await request(app)
+      .get('/api/events/search')
+      .query({ minPrice: 'abc' })
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(invalidPrice.status).toBe(400);
+
+    const invalidDate = await request(app)
+      .get('/api/events/search')
+      .query({ startDate: 'not-a-date' })
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(invalidDate.status).toBe(400);
   });
 });
