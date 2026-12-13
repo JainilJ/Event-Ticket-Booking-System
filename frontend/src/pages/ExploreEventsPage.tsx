@@ -334,22 +334,7 @@ export function ExploreEventsPage() {
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
               {eventsList.map((item) => {
                 const isSoldOut = item.seatsAvailable <= 0;
-                const handleBookingSuccess = (booking: BookingItem) => {
-    setEventsList((current) =>
-      current.map((item) =>
-        item.id === booking.eventId
-          ? { ...item, seatsAvailable: Math.max(0, item.seatsAvailable - booking.tickets) }
-          : item
-      )
-    );
-    const bookedEventName = selectedEvent?.name ?? 'event';
-    setSelectedEvent(null);
-    setBookingSuccessMessage(
-      `Confirmed ${booking.tickets} ticket${booking.tickets === 1 ? '' : 's'} for ${bookedEventName}.`
-    );
-  };
-
-  return (
+                return (
                   <article
                     key={item.id}
                     className="glass-card flex flex-col justify-between rounded-[24px] p-5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_44px_rgba(24,24,27,0.09)]"
