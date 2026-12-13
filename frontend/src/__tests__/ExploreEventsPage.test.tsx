@@ -332,4 +332,72 @@ describe('ExploreEventsPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Insufficient seats available');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
+
+  it('disables booking with Event Started label when an event dateTime has already passed', async () => {
+    const pastIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          events: [
+            {
+              id: 'ev-past',
+              eventCode: 'PAST-2026',
+              name: 'Yesterday Gala',
+              venue: 'City Hall',
+              category: 'Music & Festivals',
+              dateTime: pastIso,
+              ticketPrice: 50,
+              seatsAvailable: 25,
+              createdAt: '2026-12-10T00:00:00.000Z',
+              updatedAt: '2026-12-10T00:00:00.000Z'
+            }
+          ]
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    renderEventsRoute();
+
+    expect(await screen.findByText('Yesterday Gala')).toBeInTheDocument();
+    const startedButton = screen.getByRole('button', { name: /event started/i });
+    expect(startedButton).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /book ticket/i })).not.toBeInTheDocument();
+  });
+
+  it('uses inclusive start-of-day and end-of-day UTC bounds when searching by date range', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ events: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ events: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      );
+
+    const user = userEvent.setup();
+    renderEventsRoute();
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/start date/i)).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByLabelText(/start date/i), '2026-12-20');
+    await user.type(screen.getByLabelText(/end date/i), '2026-12-28');
+    await user.click(screen.getByRole('button', { name: /find events/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    const searchUrl = fetchMock.mock.calls[1][0] as string;
+    expect(searchUrl).toContain('startDate=2026-12-20T00%3A00%3A00.000Z');
+    expect(searchUrl).toContain('endDate=2026-12-28T23%3A59%3A59.999Z');
+  });
 });
