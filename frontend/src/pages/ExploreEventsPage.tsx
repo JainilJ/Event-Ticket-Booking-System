@@ -1,8 +1,10 @@
-import { ArrowUpRight, Calendar, MapPin, RotateCcw, Search, Sparkles, Users } from 'lucide-react';
+import { ArrowUpRight, Calendar, CheckCircle2, MapPin, RotateCcw, Search, Sparkles, Users } from 'lucide-react';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
+import { BookingItem } from '../api/bookings.api';
 import { EventItem, fetchUpcomingEvents, searchEvents } from '../api/events.api';
 import { AmbientBackground } from '../components/AmbientBackground';
+import { BookingModal } from '../components/BookingModal';
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -17,6 +19,8 @@ export function ExploreEventsPage() {
   const [eventsList, setEventsList] = useState<EventItem[]>([]);
   const [isLoadingEvents, setIsLoadingEvents] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
+  const [bookingSuccessMessage, setBookingSuccessMessage] = useState<string | null>(null);
 
   const [nameFilter, setNameFilter] = useState('');
   const [venueFilter, setVenueFilter] = useState('');
@@ -106,6 +110,21 @@ export function ExploreEventsPage() {
     setStartDateFilter('');
     setEndDateFilter('');
     void loadAllUpcoming();
+  };
+
+  const handleBookingSuccess = (booking: BookingItem) => {
+    setEventsList((current) =>
+      current.map((item) =>
+        item.id === booking.eventId
+          ? { ...item, seatsAvailable: Math.max(0, item.seatsAvailable - booking.tickets) }
+          : item
+      )
+    );
+    const bookedEventName = selectedEvent?.name ?? 'event';
+    setSelectedEvent(null);
+    setBookingSuccessMessage(
+      `Confirmed ${booking.tickets} ticket${booking.tickets === 1 ? '' : 's'} for ${bookedEventName}.`
+    );
   };
 
   return (
@@ -275,6 +294,24 @@ export function ExploreEventsPage() {
           </div>
         </form>
 
+        {bookingSuccessMessage && (
+          <div
+            role="status"
+            className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#17C3B2]/40 bg-[#17C3B2]/15 px-4 py-3 text-xs font-semibold text-teal-950 backdrop-blur-md"
+          >
+            <span className="inline-flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-[#17C3B2]" />
+              <span>{bookingSuccessMessage}</span>
+            </span>
+            <Link
+              to="/bookings"
+              className="rounded-full bg-white/80 px-3 py-1 text-xs font-bold text-[#227C9D] transition hover:bg-white"
+            >
+              View My Bookings
+            </Link>
+          </div>
+        )}
+
         {errorMessage && (
           <div
             role="alert"
@@ -297,7 +334,22 @@ export function ExploreEventsPage() {
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
               {eventsList.map((item) => {
                 const isSoldOut = item.seatsAvailable <= 0;
-                return (
+                const handleBookingSuccess = (booking: BookingItem) => {
+    setEventsList((current) =>
+      current.map((item) =>
+        item.id === booking.eventId
+          ? { ...item, seatsAvailable: Math.max(0, item.seatsAvailable - booking.tickets) }
+          : item
+      )
+    );
+    const bookedEventName = selectedEvent?.name ?? 'event';
+    setSelectedEvent(null);
+    setBookingSuccessMessage(
+      `Confirmed ${booking.tickets} ticket${booking.tickets === 1 ? '' : 's'} for ${bookedEventName}.`
+    );
+  };
+
+  return (
                   <article
                     key={item.id}
                     className="glass-card flex flex-col justify-between rounded-[24px] p-5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_44px_rgba(24,24,27,0.09)]"
@@ -355,9 +407,11 @@ export function ExploreEventsPage() {
                       ) : (
                         <button
                           type="button"
-                          disabled
-                          title="Ticket booking unlocks in Sprint 3"
-                          className="inline-flex items-center gap-1 rounded-full bg-[#FE6D73] px-4 py-2 text-xs font-semibold text-white shadow-[0_8px_20px_rgba(254,109,115,0.3)] opacity-90"
+                          onClick={() => {
+                            setSelectedEvent(item);
+                            setBookingSuccessMessage(null);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#FE6D73] px-4 py-2 text-xs font-semibold text-white shadow-[0_8px_20px_rgba(254,109,115,0.3)] transition hover:brightness-95"
                         >
                           <span>Book Ticket</span>
                           <ArrowUpRight className="h-3.5 w-3.5" />
@@ -371,6 +425,15 @@ export function ExploreEventsPage() {
           )}
         </section>
       </main>
+
+      {selectedEvent && token && (
+        <BookingModal
+          event={selectedEvent}
+          token={token}
+          onClose={() => setSelectedEvent(null)}
+          onSuccess={handleBookingSuccess}
+        />
+      )}
     </div>
   );
 }
