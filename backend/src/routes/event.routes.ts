@@ -6,7 +6,7 @@ import {
   updateEventBodySchema
 } from '../controllers/event.controller';
 import { createAuthenticateMiddleware, requireAdmin } from '../middleware/auth.middleware';
-import { validateBody, validateQuery } from '../middleware/validateRequest';
+import { validateBody, validateQuery, validateUuidParam } from '../middleware/validateRequest';
 import { Clock, EventService } from '../services/event.service';
 import { TokenService } from '../services/token.service';
 
@@ -34,10 +34,11 @@ export function createEventRouter(
     '/:id',
     authenticate,
     requireAdmin,
+    validateUuidParam('id'),
     validateBody(updateEventBodySchema),
     controller.update
   );
-  router.delete('/:id', authenticate, requireAdmin, controller.remove);
+  router.delete('/:id', authenticate, requireAdmin, validateUuidParam('id'), controller.remove);
 
   return router;
 }

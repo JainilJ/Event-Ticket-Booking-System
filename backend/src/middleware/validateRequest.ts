@@ -1,6 +1,8 @@
 import { NextFunction, Request, RequestHandler, Response } from 'express';
-import { ZodTypeAny } from 'zod';
+import { z, ZodTypeAny } from 'zod';
 import { AppError } from './errorHandler';
+
+const uuidSchema = z.string().uuid('Invalid identifier format');
 
 export function validateBody<TSchema extends ZodTypeAny>(schema: TSchema): RequestHandler {
   return (request: Request, _response: Response, next: NextFunction): void => {
@@ -24,6 +26,18 @@ export function validateQuery<TSchema extends ZodTypeAny>(schema: TSchema): Requ
     }
 
     request.query = parsed.data;
+    next();
+  };
+}
+
+export function validateUuidParam(paramName = 'id'): RequestHandler {
+  return (request: Request, _response: Response, next: NextFunction): void => {
+    const parsed = uuidSchema.safeParse(request.params[paramName]);
+    if (!parsed.success) {
+      next(new AppError('Invalid identifier format', 400));
+      return;
+    }
+
     next();
   };
 }

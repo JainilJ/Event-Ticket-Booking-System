@@ -203,5 +203,28 @@ describe('PUT /api/events/:id and DELETE /api/events/:id', () => {
         .set('Authorization', `Bearer ${adminToken}`);
       expect(secondDeleteResponse.status).toBe(404);
     });
+
+    it('rejects malformed UUID identifiers with 400 and preserves global eventCode uniqueness after soft delete', async () => {
+      const invalidPutResponse = await request(app)
+        .put('/api/events/not-a-valid-uuid')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ name: 'Bad ID' });
+      expect(invalidPutResponse.status).toBe(400);
+
+      const invalidDeleteResponse = await request(app)
+        .delete('/api/events/not-a-valid-uuid')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(invalidDeleteResponse.status).toBe(400);
+
+      await request(app)
+        .delete(`/api/events/${primaryEventId}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      const reuseCodeResponse = await request(app)
+        .put(`/api/events/${secondaryEventId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ eventCode: 'NEON-2026' });
+      expect(reuseCodeResponse.status).toBe(409);
+    });
   });
 });
