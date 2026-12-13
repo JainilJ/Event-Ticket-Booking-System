@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import { database } from '../config/database';
+import { isPostgresUniqueViolation } from '../db/errors';
 import { UserRecord, UserRole, users } from '../db/schema';
 import { AppError } from '../middleware/errorHandler';
 import { TokenService } from './token.service';
@@ -37,14 +38,6 @@ export function toPublicUser(user: UserRecord): PublicUser {
     role: user.role,
     createdAt: user.createdAt
   };
-}
-
-function isPostgresUniqueViolation(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) {
-    return false;
-  }
-  const pgError = error as { code?: string; cause?: { code?: string } };
-  return pgError.code === '23505' || pgError.cause?.code === '23505';
 }
 
 export class AuthService {

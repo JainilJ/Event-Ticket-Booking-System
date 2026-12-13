@@ -3,7 +3,12 @@ import { z } from 'zod';
 import { EventService } from '../services/event.service';
 
 export const createEventBodySchema = z.object({
-  eventCode: z.string().trim().min(2, 'Event code must be at least 2 characters').max(64),
+  eventCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .min(2, 'Event code must be at least 2 characters')
+    .max(64),
   name: z.string().trim().min(2, 'Event name must be at least 2 characters').max(200),
   venue: z.string().trim().min(2, 'Venue must be at least 2 characters').max(200),
   category: z.string().trim().min(2, 'Category must be at least 2 characters').max(80),

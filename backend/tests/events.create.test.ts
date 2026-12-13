@@ -147,4 +147,30 @@ describe('POST /api/events', () => {
       });
     expect(negativeSeatsResponse.status).toBe(400);
   });
+
+  it('normalizes eventCode casing and handles concurrent duplicate creation with 409', async () => {
+    const normalizedResponse = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        ...validEventPayload,
+        eventCode: '  neon-2026  '
+      });
+
+    expect(normalizedResponse.status).toBe(201);
+    expect(normalizedResponse.body.event.eventCode).toBe('NEON-2026');
+
+    const [first, second] = await Promise.all([
+      request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ ...validEventPayload, eventCode: 'RACE-01' }),
+      request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ ...validEventPayload, eventCode: 'race-01' })
+    ]);
+
+    expect([first.status, second.status].sort()).toEqual([201, 409]);
+  });
 });
