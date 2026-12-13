@@ -104,9 +104,9 @@ npm run test:coverage
 - **Backend (`vitest run --coverage`):** 12 test files passed, **69 / 69 tests passed**
   - Coverage: **92.90% Statements**, **87.90% Branches**, **91.17% Functions**, **92.90% Lines** (`booking.service.ts`: 96.72% lines, `event.service.ts`: 92.73% lines)
   - TypeScript typecheck (`tsc --noEmit`) and build (`tsc`): passed with 0 errors
-- **Frontend (`vitest run --coverage`):** 6 test files passed, **30 / 30 tests passed**
-  - Coverage: **96.49% Statements**, **87.01% Branches**, **88.67% Functions**, **96.49% Lines**
-  - Production build (`tsc --noEmit && vite build`): passed (`dist/assets/index-Z2y-oxy-.js` 242.77 kB)
+- **Frontend (`vitest run --coverage`):** 6 test files passed, **32 / 32 tests passed**
+  - Coverage: **96.61% Statements**, **88.18% Branches**, **90.56% Functions**, **96.61% Lines**
+  - Production build (`tsc --noEmit && vite build`): passed (`dist/assets/index-OXsMqXqB.js` 242.99 kB)
 
 ## Screenshots of Working Application
 <img width="1917" height="927" alt="image" src="https://github.com/user-attachments/assets/4bf77807-f258-4a7a-9acc-88ce11f049f5" />
@@ -115,10 +115,15 @@ npm run test:coverage
 
 
 ## My AI Usage
-- **Tools Used:** Antigravity coding assistant across planning and implementation sessions. Raw, unedited session logs are preserved in `prompts/`.
-- **Workflow & Practices:**
-  - Followed strict **Red-Green-Refactor** TDD for every vertical slice: wrote failing tests first, verified expected failures via Vitest, committed `test:` commits, implemented minimal production code, verified green suites, committed `feat:` commits, and extracted clean helpers in `refactor:` commits.
-  - Applied `Co-authored-by: Antigravity <antigravity@users.noreply.github.com>` trailers on all AI-assisted commits.
-- **Human Verification & Engineering Judgment:**
-  - Enforced real PostgreSQL concurrency tests (`Promise.all` booking contention, concurrent idempotency replays, concurrent cancellations, and interleaved booking/cancellation deadlock checks) rather than mocked DB stubs.
-  - Verified deterministic time-sensitive behavior via injectable `Clock` providers (`createApp({ now })`) and documented every major architectural trade-off in [docs/decisions/](docs/decisions/).
+
+### 1. AI Tools Used
+- **Antigravity AI Coding Assistant** (powered by Gemini and Claude models across planning and execution turns). All raw, unedited AI session transcripts are preserved in `prompts/` (`session-01-hld-and-repo-setup.jsonl`, `session-02-sprint-0-1-2-tdd-and-ui.jsonl`).
+
+### 2. How AI Was Leveraged
+- **Architecture & Trade-off Analysis:** Brainstormed the 3-table PostgreSQL relational model, pessimistic row-level locking (`SELECT ... FOR UPDATE`) vs. optimistic locking, strict `events -> bookings` lock ordering, `Idempotency-Key` deduplication, and soft-delete auto-cancellation policies documented in [docs/decisions/](docs/decisions/).
+- **Strict TDD Test Generation:** Generated failing Red integration tests first (including `Promise.all` concurrent seat contention, idempotency replay/conflict checks, deadlock-freedom tests, and React Testing Library UI workflows) before writing minimal production code.
+- **Scaffolding & Refactoring:** Built MVC routes, Zod validation middleware, Drizzle services, and TicketFlow React + Tailwind glassmorphic pages in small cohesive commits with `Co-authored-by: Antigravity <antigravity@users.noreply.github.com>` trailers.
+
+### 3. Reflection on Workflow Impact
+- Pairing strict Red-Green-Refactor TDD with AI accelerated delivery while preventing over-engineering and bulk code dumps.
+- Human review and real PostgreSQL concurrency/edge-case verification remained essential—catching subtle gaps such as inclusive end-of-day UTC bounds for search date filters, disabling booking buttons once an event has already started, and enforcing strict transaction lock ordering to eliminate deadlocks.
