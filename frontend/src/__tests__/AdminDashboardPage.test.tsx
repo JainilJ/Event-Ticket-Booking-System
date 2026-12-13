@@ -213,4 +213,75 @@ describe('AdminDashboardPage', () => {
       expect.objectContaining({ method: 'DELETE' })
     );
   });
+
+  it('allows admin to add seats to an event inline and surfaces validation/server errors', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            events: [
+              {
+                id: 'ev-1',
+                eventCode: 'TECH-2026',
+                name: 'Global Tech Summit 2026',
+                venue: 'Austin Center',
+                category: 'Conferences',
+                dateTime: '2026-12-28T09:00:00.000Z',
+                ticketPrice: 120,
+                seatsAvailable: 142,
+                createdAt: '2026-12-12T00:00:00.000Z',
+                updatedAt: '2026-12-12T00:00:00.000Z'
+              }
+            ]
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            event: {
+              id: 'ev-1',
+              eventCode: 'TECH-2026',
+              name: 'Global Tech Summit 2026',
+              venue: 'Austin Center',
+              category: 'Conferences',
+              dateTime: '2026-12-28T09:00:00.000Z',
+              ticketPrice: 120,
+              seatsAvailable: 167,
+              createdAt: '2026-12-12T00:00:00.000Z',
+              updatedAt: '2026-12-12T00:00:00.000Z'
+            }
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+
+    const user = userEvent.setup();
+    renderAdminRoute();
+
+    expect(await screen.findByText('142 seats')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /\+ seats/i }));
+    const seatsInput = screen.getByLabelText(/seats to add/i);
+    await user.clear(seatsInput);
+    await user.type(seatsInput, '0');
+    await user.click(screen.getByRole('button', { name: /confirm seats/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/at least 1/i);
+
+    await user.clear(seatsInput);
+    await user.type(seatsInput, '25');
+    await user.click(screen.getByRole('button', { name: /confirm seats/i }));
+
+    expect(await screen.findByText('167 seats')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/events/ev-1/add-seats',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ seats: 25 })
+      })
+    );
+  });
 });
