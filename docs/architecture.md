@@ -27,3 +27,4 @@ The Event Ticket Booking System follows a decoupled client-server architecture w
 - [002 - Concurrency Control for Ticket Bookings](decisions/002-concurrency-control.md)
 - [003 - Event Soft-Delete and Booking Cancellation Policy](decisions/003-event-soft-delete-policy.md)
 - [004 - Authentication Architecture and TicketFlow UI Design System](decisions/004-authentication-and-ui-design-system.md)
+- [005 - Events API Design, Deterministic Clock Injection, and Soft-Delete Staging](decisions/005-events-api-and-filtering.md)
