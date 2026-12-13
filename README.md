@@ -1,4 +1,4 @@
-<img width="1901" height="932" alt="image" src="https://github.com/user-attachments/assets/be341f2a-3d6c-45df-865a-fc064503395d" /># Event Ticket Booking System (TicketFlow)
+# Event Ticket Booking System (TicketFlow)
 
 A full-stack Event Ticket Booking System built using strict Test-Driven Development (TDD), clean MVC + Service layered architecture, TypeScript, Express, Drizzle ORM, PostgreSQL, and React + Tailwind CSS.
 
