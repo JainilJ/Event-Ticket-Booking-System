@@ -4,11 +4,13 @@ import {
   pgEnum,
   pgTable,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar
 } from 'drizzle-orm/pg-core';
 
 export const userRoleEnum = pgEnum('user_role', ['user', 'admin']);
+export const bookingStatusEnum = pgEnum('booking_status', ['confirmed', 'cancelled']);
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -33,9 +35,37 @@ export const events = pgTable('events', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 });
 
+export const bookings = pgTable(
+  'bookings',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id),
+    tickets: integer('tickets').notNull(),
+    totalPrice: numeric('total_price', { precision: 10, scale: 2 }).notNull(),
+    bookedAt: timestamp('booked_at', { withTimezone: true }).notNull().defaultNow(),
+    status: bookingStatusEnum('status').notNull().default('confirmed'),
+    idempotencyKey: varchar('idempotency_key', { length: 128 })
+  },
+  (table) => ({
+    userIdempotencyKeyIdx: uniqueIndex('bookings_user_idempotency_key_idx').on(
+      table.userId,
+      table.idempotencyKey
+    )
+  })
+);
+
 export type UserRecord = typeof users.$inferSelect;
 export type NewUserRecord = typeof users.$inferInsert;
 export type UserRole = (typeof userRoleEnum.enumValues)[number];
 
 export type EventRecord = typeof events.$inferSelect;
 export type NewEventRecord = typeof events.$inferInsert;
+
+export type BookingRecord = typeof bookings.$inferSelect;
+export type NewBookingRecord = typeof bookings.$inferInsert;
+export type BookingStatus = (typeof bookingStatusEnum.enumValues)[number];
