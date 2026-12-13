@@ -108,6 +108,12 @@ npm run test:coverage
   - Coverage: **96.49% Statements**, **87.01% Branches**, **88.67% Functions**, **96.49% Lines**
   - Production build (`tsc --noEmit && vite build`): passed (`dist/assets/index-Z2y-oxy-.js` 242.77 kB)
 
+## Screenshots of Working Application
+<img width="1917" height="927" alt="image" src="https://github.com/user-attachments/assets/4bf77807-f258-4a7a-9acc-88ce11f049f5" />
+<img width="1902" height="932" alt="image" src="https://github.com/user-attachments/assets/dea4d5e5-08d6-44cc-8a94-dfaad140f02c" />
+<img width="1897" height="931" alt="image" src="https://github.com/user-attachments/assets/cc4c0cf7-e35f-4099-89f6-1f506cab324f" />
+
+
 ## My AI Usage
 - **Tools Used:** Antigravity coding assistant across planning and implementation sessions. Raw, unedited session logs are preserved in `prompts/`.
 - **Workflow & Practices:**
