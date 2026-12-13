@@ -20,7 +20,7 @@ The Event Ticket Booking System follows a decoupled client-server architecture w
 ## Core Data Model
 - `users`: Stores registered users (`user` or `admin` role) with hashed passwords.
 - `events`: Stores event metadata, unique `event_code`, `ticket_price`, `seats_available`, `date_time` (UTC), and `deleted_at` for soft deletion.
-- `bookings`: Stores user bookings with ticket count, snapshotted `total_price`, `booked_at` (UTC), and `status` (`confirmed` or `cancelled`).
+- `bookings`: Stores user bookings with ticket count, snapshotted `total_price`, `booked_at` (UTC), `status` (`confirmed` or `cancelled`), and nullable `idempotency_key` with a composite unique index on `(user_id, idempotency_key)`.
 
 ## Architecture Decision Records (ADRs)
 - [001 - Database and ORM Selection](decisions/001-database-selection.md)
@@ -28,3 +28,4 @@ The Event Ticket Booking System follows a decoupled client-server architecture w
 - [003 - Event Soft-Delete and Booking Cancellation Policy](decisions/003-event-soft-delete-policy.md)
 - [004 - Authentication Architecture and TicketFlow UI Design System](decisions/004-authentication-and-ui-design-system.md)
 - [005 - Events API Design, Deterministic Clock Injection, and Soft-Delete Staging](decisions/005-events-api-and-filtering.md)
+- [006 - Booking Concurrency Control, Idempotency, and Soft-Delete Auto-Cancellation](decisions/006-bookings-concurrency-and-idempotency.md)
