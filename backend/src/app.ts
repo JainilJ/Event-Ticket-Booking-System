@@ -7,6 +7,7 @@ import { createAuthRouter } from './routes/auth.routes';
 import { createEventRouter } from './routes/event.routes';
 import { createHealthRouter } from './routes/health.routes';
 import { AuthService } from './services/auth.service';
+import { BookingService } from './services/booking.service';
 import { Clock, EventService } from './services/event.service';
 import { TokenService } from './services/token.service';
 
@@ -14,6 +15,7 @@ export interface AppDependencies {
   checkDatabaseHealth?: DatabaseHealthCheck;
   authService?: AuthService;
   eventService?: EventService;
+  bookingService?: BookingService;
   tokenService?: TokenService;
   now?: Clock;
 }
@@ -29,7 +31,12 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   app.use('/api/auth', createAuthRouter(dependencies.authService, dependencies.tokenService));
   app.use(
     '/api/events',
-    createEventRouter(dependencies.eventService, dependencies.tokenService, dependencies.now)
+    createEventRouter(
+      dependencies.eventService,
+      dependencies.tokenService,
+      dependencies.now,
+      dependencies.bookingService
+    )
   );
 
   app.use(notFoundHandler);
