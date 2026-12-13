@@ -132,3 +132,21 @@ export async function deleteEvent(token: string, eventId: string): Promise<void>
 
   await parseEventResponse<{ message: string; eventId: string }>(response);
 }
+
+export async function addEventSeats(
+  token: string,
+  eventId: string,
+  seats: number
+): Promise<EventItem> {
+  const response = await fetch(`/api/events/${eventId}/add-seats`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`
+    },
+    body: JSON.stringify({ seats })
+  });
+
+  const result = await parseEventResponse<{ event: EventItem }>(response);
+  return result.event;
+}

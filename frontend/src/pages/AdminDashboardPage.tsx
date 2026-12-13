@@ -2,6 +2,7 @@ import { Calendar, Edit3, MapPin, Plus, ShieldCheck, Trash2, Users } from 'lucid
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import {
+  addEventSeats,
   createEvent,
   deleteEvent,
   EventItem,
@@ -29,6 +30,8 @@ export function AdminDashboardPage() {
 
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [addSeatsEventId, setAddSeatsEventId] = useState<string | null>(null);
+  const [seatsToAddInput, setSeatsToAddInput] = useState('10');
 
   const [eventCode, setEventCode] = useState('');
   const [name, setName] = useState('');
@@ -172,6 +175,32 @@ export function AdminDashboardPage() {
       setSuccessMessage('Event deleted successfully');
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Unable to delete event');
+    }
+  };
+
+  const handleAddSeats = async (eventId: string) => {
+    if (!token) {
+      return;
+    }
+
+    const parsedSeatsToAdd = Number(seatsToAddInput);
+    if (!Number.isInteger(parsedSeatsToAdd) || parsedSeatsToAdd < 1) {
+      setErrorMessage('Seats to add must be at least 1');
+      return;
+    }
+
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    try {
+      const updated = await addEventSeats(token, eventId, parsedSeatsToAdd);
+      setEventsList((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item))
+      );
+      setAddSeatsEventId(null);
+      setSeatsToAddInput('10');
+      setSuccessMessage(`Added ${parsedSeatsToAdd} seats to ${updated.name}`);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to add seats');
     }
   };
 
@@ -426,8 +455,34 @@ export function AdminDashboardPage() {
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-2">
-                      {confirmDeleteId === item.id ? (
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      {addSeatsEventId === item.id ? (
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min={1}
+                            step={1}
+                            aria-label="Seats to add"
+                            value={seatsToAddInput}
+                            onChange={(e) => setSeatsToAddInput(e.target.value)}
+                            className="glass-input w-20 rounded-xl px-2.5 py-1 text-xs font-semibold text-zinc-900"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void handleAddSeats(item.id)}
+                            className="rounded-full bg-[#17C3B2] px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-95"
+                          >
+                            Confirm Seats
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAddSeatsEventId(null)}
+                            className="glass-pill rounded-full px-2.5 py-1.5 text-xs font-semibold text-zinc-700"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : confirmDeleteId === item.id ? (
                         <>
                           <button
                             type="button"
@@ -448,6 +503,17 @@ export function AdminDashboardPage() {
                         <>
                           <button
                             type="button"
+                            onClick={() => {
+                              setAddSeatsEventId(item.id);
+                              setConfirmDeleteId(null);
+                              setSeatsToAddInput('10');
+                            }}
+                            className="glass-pill inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-teal-900 transition hover:bg-white"
+                          >
+                            <span>+ Seats</span>
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => startEditing(item)}
                             className="glass-pill inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-zinc-800 transition hover:bg-white"
                           >
@@ -456,7 +522,10 @@ export function AdminDashboardPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => setConfirmDeleteId(item.id)}
+                            onClick={() => {
+                              setConfirmDeleteId(item.id);
+                              setAddSeatsEventId(null);
+                            }}
                             className="inline-flex items-center gap-1 rounded-full border border-[#FE6D73]/35 bg-[#FE6D73]/10 px-3 py-1.5 text-xs font-semibold text-rose-900 transition hover:bg-[#FE6D73]/20"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
