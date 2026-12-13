@@ -3,7 +3,7 @@ import { database } from '../config/database';
 import { isPostgresUniqueViolation } from '../db/errors';
 import { BookingRecord, BookingStatus, bookings, events } from '../db/schema';
 import { AppError } from '../middleware/errorHandler';
-import { Clock } from './event.service';
+import { Clock, EventDto, toEventDto } from './event.service';
 
 export interface BookingDto {
   id: string;
@@ -152,6 +152,37 @@ export class BookingService {
         }
         throw error;
       }
+    });
+  }
+
+  async addSeats(eventId: string, seats: number): Promise<EventDto> {
+    const updateTime = this.now();
+
+    return this.db.transaction(async (tx) => {
+      const [event] = await tx
+        .select()
+        .from(events)
+        .where(and(eq(events.id, eventId), isNull(events.deletedAt)))
+        .for('update');
+
+      if (!event) {
+        throw new AppError('Event not found', 404);
+      }
+
+      if (event.dateTime.getTime() <= updateTime.getTime()) {
+        throw new AppError('Cannot add seats to a past event', 400);
+      }
+
+      const [updatedEvent] = await tx
+        .update(events)
+        .set({
+          seatsAvailable: sql`${events.seatsAvailable} + ${seats}`,
+          updatedAt: updateTime
+        })
+        .where(eq(events.id, eventId))
+        .returning();
+
+      return toEventDto(updatedEvent);
     });
   }
 }

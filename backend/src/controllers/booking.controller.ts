@@ -10,6 +10,13 @@ export const bookTicketsBodySchema = z.object({
     .min(1, 'Tickets must be at least 1')
 });
 
+export const addSeatsBodySchema = z.object({
+  seats: z
+    .number({ invalid_type_error: 'Seats must be a positive whole number' })
+    .int('Seats must be a positive whole number')
+    .min(1, 'Seats to add must be at least 1')
+});
+
 function parseIdempotencyKeyHeader(request: Request): string | undefined {
   const rawHeader = request.header('idempotency-key');
   if (rawHeader === undefined) {
@@ -52,6 +59,14 @@ export function createBookingController(bookingService: BookingService) {
         }
 
         response.status(201).json({ booking: result.booking });
+      } catch (error) {
+        next(error);
+      }
+    },
+    addSeats: async (request: Request, response: Response, next: NextFunction): Promise<void> => {
+      try {
+        const event = await bookingService.addSeats(request.params.id, request.body.seats);
+        response.status(200).json({ event });
       } catch (error) {
         next(error);
       }

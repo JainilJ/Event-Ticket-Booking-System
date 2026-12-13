@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  addSeatsBodySchema,
   bookTicketsBodySchema,
   createBookingController
 } from '../controllers/booking.controller';
@@ -53,6 +54,14 @@ export function createEventRouter(
     validateUuidParam('id'),
     validateBody(bookTicketsBodySchema),
     bookingController.bookTickets
+  );
+  router.post(
+    '/:id/add-seats',
+    authenticate,
+    requireAdmin,
+    validateUuidParam('id'),
+    validateBody(addSeatsBodySchema),
+    bookingController.addSeats
   );
 
   return router;
