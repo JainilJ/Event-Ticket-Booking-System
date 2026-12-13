@@ -4,6 +4,7 @@ import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AuthPage } from './pages/AuthPage';
 import { ExploreEventsPage } from './pages/ExploreEventsPage';
 import { LandingPage } from './pages/LandingPage';
+import { MyBookingsPage } from './pages/MyBookingsPage';
 
 export function AppRoutes() {
   return (
@@ -12,6 +13,7 @@ export function AppRoutes() {
       <Route path="/login" element={<AuthPage initialMode="login" />} />
       <Route path="/register" element={<AuthPage initialMode="register" />} />
       <Route path="/events" element={<ExploreEventsPage />} />
+      <Route path="/bookings" element={<MyBookingsPage />} />
       <Route path="/admin" element={<AdminDashboardPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

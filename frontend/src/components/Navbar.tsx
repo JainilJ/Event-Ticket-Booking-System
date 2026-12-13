@@ -65,7 +65,7 @@ export function Navbar({ searchQuery = '', onSearchQueryChange }: NavbarProps) {
           </a>
           {user && (
             <Link
-              to="/events"
+              to="/bookings"
               className="rounded-full bg-white/70 px-3 py-1 text-xs font-semibold text-zinc-800 transition hover:bg-white"
             >
               My Bookings
