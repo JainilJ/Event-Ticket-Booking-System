@@ -42,9 +42,15 @@ export function Navbar({ searchQuery = '', onSearchQueryChange }: NavbarProps) {
         </Link>
 
         <div className="hidden items-center gap-5 text-[13px] font-medium text-zinc-700 lg:flex">
-          <a href="#trending-events" className="transition hover:text-zinc-950">
-            Explore Events
-          </a>
+          {user ? (
+            <Link to="/events" className="transition hover:text-zinc-950">
+              Explore Events
+            </Link>
+          ) : (
+            <a href="#trending-events" className="transition hover:text-zinc-950">
+              Explore Events
+            </a>
+          )}
           <a href="#how-it-works" className="transition hover:text-zinc-950">
             How It Works
           </a>
@@ -58,20 +64,20 @@ export function Navbar({ searchQuery = '', onSearchQueryChange }: NavbarProps) {
             About Us
           </a>
           {user && (
-            <a
-              href="#trending-events"
+            <Link
+              to="/events"
               className="rounded-full bg-white/70 px-3 py-1 text-xs font-semibold text-zinc-800 transition hover:bg-white"
             >
               My Bookings
-            </a>
+            </Link>
           )}
           {user?.role === 'admin' && (
-            <a
-              href="#host-event"
+            <Link
+              to="/admin"
               className="rounded-full border border-[#FFCB77]/70 bg-[#FFCB77]/35 px-3 py-1 text-xs font-semibold text-zinc-900 transition hover:bg-[#FFCB77]/55"
             >
               Admin Dashboard
-            </a>
+            </Link>
           )}
         </div>
 

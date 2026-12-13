@@ -1,5 +1,7 @@
 import { ArrowUpRight, Calendar, MapPin, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { EventItem, fetchUpcomingEvents } from '../api/events.api';
 import { useAuth } from '../context/AuthContext';
 
 export type ShowcaseCategory =
@@ -87,15 +89,71 @@ interface TrendingEventsSectionProps {
   searchQuery: string;
 }
 
+function mapLiveEventToShowcase(item: EventItem, index: number): ShowcaseEvent {
+  const paletteGradients = [
+    'from-[#227C9D] via-[#1b5678] to-[#17C3B2]',
+    'from-[#6b4423] via-[#9c6738] to-[#FFCB77]',
+    'from-[#182848] via-[#227C9D] to-[#FE6D73]',
+    'from-[#3a1c1a] via-[#8c3d35] to-[#FFCB77]'
+  ];
+  const dateObj = new Date(item.dateTime);
+  const dateLabel = Number.isNaN(dateObj.getTime())
+    ? item.dateTime
+    : dateObj.toLocaleDateString('en-US', { month: 'short', day: '2-digit', timeZone: 'UTC' });
+
+  const matchedCategory = SHOWCASE_CATEGORIES.find(
+    (category) =>
+      category !== 'All Events' && category.toLowerCase() === item.category.toLowerCase()
+  ) as Exclude<ShowcaseCategory, 'All Events'> | undefined;
+
+  return {
+    id: item.id,
+    title: item.name,
+    categoryLabel: item.category,
+    filterCategory: matchedCategory ?? 'Music & Festivals',
+    dateLabel,
+    venue: item.venue,
+    priceLabel: `From $${item.ticketPrice.toFixed(0)}`,
+    seatsRemaining: item.seatsAvailable,
+    bannerGradient: paletteGradients[index % paletteGradients.length],
+    badgeClasses: 'bg-[#227C9D]/15 text-[#227C9D]'
+  };
+}
+
 export function TrendingEventsSection({
   selectedCategory,
   onSelectCategory,
   searchQuery
 }: TrendingEventsSectionProps) {
-  const { user } = useAuth();
-  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const { user, token } = useAuth();
+  const [liveEvents, setLiveEvents] = useState<ShowcaseEvent[] | null>(null);
 
-  const filteredEvents = SHOWCASE_EVENTS.filter((event) => {
+  useEffect(() => {
+    if (!user || !token) {
+      setLiveEvents(null);
+      return;
+    }
+
+    let isActive = true;
+    fetchUpcomingEvents(token)
+      .then((items) => {
+        if (isActive && items.length > 0) {
+          setLiveEvents(items.slice(0, 4).map(mapLiveEventToShowcase));
+        }
+      })
+      .catch(() => {
+        // Keep showcase cards if live fetch fails or API is offline.
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [user, token]);
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const sourceEvents = liveEvents ?? SHOWCASE_EVENTS;
+
+  const filteredEvents = sourceEvents.filter((event) => {
     const matchesCategory =
       selectedCategory === 'All Events' || event.filterCategory === selectedCategory;
     const matchesQuery =
@@ -190,7 +248,7 @@ export function TrendingEventsSection({
                 <div className="mt-4 flex items-center justify-between pt-2">
                   <span className="text-xs font-extrabold text-zinc-900">{event.priceLabel}</span>
                   <Link
-                    to={user ? '#trending-events' : '/login'}
+                    to={user ? '/events' : '/login'}
                     className="inline-flex items-center gap-1 rounded-full bg-[#FE6D73] px-3.5 py-1.5 text-[11px] font-semibold text-white shadow-[0_6px_16px_rgba(254,109,115,0.28)] transition hover:brightness-95"
                   >
                     <span>Get Tickets</span>

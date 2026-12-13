@@ -266,10 +266,10 @@ describe('AuthPage & AuthContext session workflow', () => {
   });
 
   it('stores JWT in sessionStorage when Remember me is unchecked and hydrates from sessionStorage', async () => {
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(
-        new Response(
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/auth/login') {
+        return new Response(
           JSON.stringify({
             token: 'session-only-token',
             user: {
@@ -281,10 +281,10 @@ describe('AuthPage & AuthContext session workflow', () => {
             }
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
-        )
-      )
-      .mockResolvedValueOnce(
-        new Response(
+        );
+      }
+      if (url === '/api/auth/me') {
+        return new Response(
           JSON.stringify({
             user: {
               id: 'user-4',
@@ -295,8 +295,13 @@ describe('AuthPage & AuthContext session workflow', () => {
             }
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
-        )
-      );
+        );
+      }
+      return new Response(JSON.stringify({ events: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    });
 
     const user = userEvent.setup();
     const { unmount } = renderAuthRoute('/login');
@@ -318,7 +323,7 @@ describe('AuthPage & AuthContext session workflow', () => {
     await waitFor(() => {
       expect(screen.getByText('Session User')).toBeInTheDocument();
     });
-    expect(fetchMock).toHaveBeenLastCalledWith(
+    expect(fetchMock).toHaveBeenCalledWith(
       '/api/auth/me',
       expect.objectContaining({
         headers: expect.objectContaining({
